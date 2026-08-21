@@ -1,25 +1,35 @@
+import { Header } from './components/Header'
+import { Screener } from './components/Screener'
+import { SettingsBar } from './components/SettingsBar'
+import { useBazaar } from './hooks/useBazaar'
+import { useLocalStorage } from './hooks/useLocalStorage'
+import { DEFAULT_SETTINGS, type ScoreSettings } from './lib/score'
 import './styles.css'
 
 export default function App() {
+  const { data, error, nextAt } = useBazaar()
+  const [selectedId, setSelectedId] = useLocalStorage<string | null>('skyspread:selected', 'ENCHANTED_DIAMOND')
+  const [settings, setSettings] = useLocalStorage<ScoreSettings>('skyspread:settings', DEFAULT_SETTINGS)
+  const [watchlist, setWatchlist] = useLocalStorage<string[]>('skyspread:watchlist', [])
+
+  const products = data?.products ?? []
+  const toggleWatch = (id: string) => setWatchlist((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]))
+
   return (
     <div className="app">
-      <header className="header">
-        <div className="brand">
-          <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden>
-            <rect width="32" height="32" rx="6" fill="#2a2e39" />
-            <path
-              d="M7 21l6-7 5 4 7-9"
-              fill="none"
-              stroke="#26a69a"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          SkySpread
-        </div>
-      </header>
-      <main className="workspace" />
+      <Header updatedAt={data?.updatedAt ?? null} nextAt={nextAt} error={error}>
+        <SettingsBar settings={settings} onChange={setSettings} />
+      </Header>
+      <main className="workspace">
+        <Screener
+          products={products}
+          settings={settings}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          watchlist={watchlist}
+          onToggleWatch={toggleWatch}
+        />
+      </main>
     </div>
   )
 }

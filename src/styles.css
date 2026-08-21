@@ -147,3 +147,268 @@ select {
 .header-spacer {
   flex: 1;
 }
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--up);
+  box-shadow: 0 0 0 3px var(--up-bg);
+}
+
+.live-dot.stale {
+  background: var(--warn);
+  box-shadow: none;
+}
+
+.live-dot.error {
+  background: var(--down);
+  box-shadow: none;
+}
+
+/* ---------- controls ---------- */
+
+.input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+  outline: none;
+  min-width: 0;
+}
+
+.input:focus {
+  border-color: var(--accent);
+}
+
+.btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.btn.active {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.btn-group {
+  display: flex;
+  gap: 2px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---------- screener ---------- */
+
+.screener-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.screener-filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  white-space: nowrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.screener-filter-row .check {
+  padding-bottom: 7px;
+}
+
+.table-wrap {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  padding: 6px 8px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.table th:nth-child(2) {
+  text-align: left;
+}
+
+.table th.sorted {
+  color: var(--text);
+}
+
+.table th.sorted::after {
+  content: ' ▾';
+}
+
+.table td {
+  padding: 6px 8px;
+  text-align: right;
+  border-bottom: 1px solid rgba(42, 46, 57, 0.6);
+  white-space: nowrap;
+}
+
+.table td:first-child,
+.table th:first-child {
+  width: 24px;
+  padding-right: 0;
+}
+
+.table tbody tr {
+  cursor: pointer;
+}
+
+.table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.table tbody tr.selected {
+  background: rgba(41, 98, 255, 0.14);
+}
+
+.item-cell {
+  text-align: left !important;
+  max-width: 160px;
+  overflow: hidden;
+}
+
+.item-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-sub {
+  font-size: 11px;
+}
+
+.flag-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.star {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--faint);
+  font-size: 14px;
+}
+
+.star.on {
+  color: var(--warn);
+}
+
+.score-bar {
+  width: 40px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 3px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+
+.score-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+/* ---------- settings ---------- */
+
+.settings-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+
+.inline-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.inline-field .input {
+  padding: 4px 6px;
+}
+
+@media (max-width: 800px) {
+  .settings-bar {
+    display: none;
+  }
+}
+
+/* ---------- live ticks ---------- */
+
+.next-poll {
+  color: var(--faint);
+}

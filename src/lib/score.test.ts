@@ -1,0 +1,152 @@
+import { DEFAULT_FILTERS, DEFAULT_SETTINGS, balance, crowding, scoreProduct, screen, thinTop } from './score'
+import { level, product } from '../test/fixtures'
+
+describe('crowding', () => {
+  it('counts orders near the best price and stops at the first level outside the band', () => {
+    const levels = [level(1000, 10, 3), level(1001, 10, 2), level(1100, 10, 9)]
+    expect(crowding(levels)).toBe(5)
+  })
+
+  it('is 0 for an empty side', () => {
+    expect(crowding([])).toBe(0)
+  })
+})
+
+describe('balance', () => {
+  it('is 1 when both sides match', () => {
+    expect(balance(500, 500)).toBe(1)
+  })
+
+  it('is the smaller side over the larger', () => {
+    expect(balance(100, 400)).toBe(0.25)
+    expect(balance(400, 100)).toBe(0.25)
+  })
+
+  it('is 0 with no volume', () => {
+    expect(balance(0, 0)).toBe(0)
+  })
+})
+
+describe('scoreProduct', () => {
+  it('computes coins/hr from profit and capturable volume', () => {
+    // throughput 1000/hr, 10% share -> 100 units/hr, budget is not the limit
+    const r = scoreProduct(product())
+    expect(r.throughput).toBe(1000)
+    expect(r.unitsPerHour).toBe(100)
+    expect(r.coinsPerHour).toBeCloseTo(r.profit * 100)
+    expect(r.flags).toEqual([])
+  })
+
+  it('lets a small budget cap units/hr', () => {
+    const r = scoreProduct(product(), { ...DEFAULT_SETTINGS, budget: 1001 })
+    expect(r.unitsPerHour).toBeCloseTo(10)
+  })
+
+  it('flags an empty book and scores it 0', () => {
+    const r = scoreProduct(product({ bid: 0, bids: [] }))
+    expect(r.flags).toContain('no-book')
+    expect(r.score).toBe(0)
+  })
+
+  it('flags a spread that does not cover tax', () => {
+    const r = scoreProduct(product({ bid: 100, ask: 100.5 }))
+    expect(r.flags).toContain('negative')
+    expect(r.score).toBe(0)
+  })
+
+  it('flags thin and lopsided markets', () => {
+    const r = scoreProduct(product({ instaBuysWeek: 100, instaSellsWeek: 10_000 }))
+    expect(r.flags).toEqual(expect.arrayContaining(['thin', 'lopsided']))
+  })
+
+  it('cuts the score hard for suspicious margins', () => {
+    const normal = scoreProduct(product({ bid: 100, ask: 140 }))
+    const wide = scoreProduct(product({ bid: 100, ask: 400 }))
+    expect(wide.flags).toContain('wide')
+    // 400 has way more profit per item but should not win by the same factor
+    expect(wide.score / normal.score).toBeLessThan(wide.profit / normal.profit)
+  })
+
+  it('ranks a crowded book below an otherwise identical quiet one', () => {
+    const quiet = scoreProduct(product())
+    const crowded = scoreProduct(product({ bids: [level(100, 10, 40)], asks: [level(120, 10, 40)] }))
+    expect(crowded.score).toBeLessThan(quiet.score)
+  })
+})
+
+describe('screen', () => {
+  const items = [
+    product({ id: 'A', name: 'Apple', bid: 100, ask: 130 }),
+    product({ id: 'B', name: 'Banana', bid: 100, ask: 110 }),
+    product({ id: 'C', name: 'Cactus', bid: 0, bids: [] }),
+  ]
+
+  it('sorts by score and hides broken books by default', () => {
+    const rows = screen(items, DEFAULT_SETTINGS, DEFAULT_FILTERS)
+    expect(rows.map((r) => r.product.id)).toEqual(['A', 'B'])
+  })
+
+  it('can show flagged rows', () => {
+    const rows = screen(items, DEFAULT_SETTINGS, { ...DEFAULT_FILTERS, hideFlagged: false })
+    expect(rows).toHaveLength(3)
+  })
+
+  it('searches by name or id', () => {
+    expect(screen(items, DEFAULT_SETTINGS, { ...DEFAULT_FILTERS, query: 'ban' })).toHaveLength(1)
+    expect(screen(items, DEFAULT_SETTINGS, { ...DEFAULT_FILTERS, query: 'a' })).toHaveLength(2)
+  })
+
+  it('filters by max price and min throughput', () => {
+    expect(screen(items, DEFAULT_SETTINGS, { ...DEFAULT_FILTERS, maxPrice: 50 })).toHaveLength(0)
+    expect(screen(items, DEFAULT_SETTINGS, { ...DEFAULT_FILTERS, minThroughput: 5000 })).toHaveLength(0)
+  })
+
+  it('sorts by name alphabetically', () => {
+    const rows = screen(items, DEFAULT_SETTINGS, { ...DEFAULT_FILTERS, hideFlagged: false }, 'name')
+    expect(rows.map((r) => r.product.name)).toEqual(['Apple', 'Banana', 'Cactus'])
+  })
+})
+
+describe('thinTop', () => {
+  it('spots a token order far above the real bids (the Wither Catalyst pattern)', () => {
+    expect(thinTop([level(3_500_000, 2), level(3_010_000.7, 12), level(3_010_000.5, 63), level(3_010_000.3, 13)])).toBe(
+      true,
+    )
+  })
+
+  it('treats a cluster of small orders at the top as one island', () => {
+    expect(
+      thinTop([
+        level(3_500_000.1, 10),
+        level(3_500_000, 1),
+        level(3_011_000, 13),
+        level(3_010_000.5, 63),
+        level(3_010_000.2, 8),
+      ]),
+    ).toBe(true)
+  })
+
+  it('a whole book within 0.5% is never thin', () => {
+    expect(thinTop([level(100, 1), level(99.9, 1)])).toBe(false)
+  })
+
+  it('ignores a normal book', () => {
+    expect(thinTop([level(100, 50), level(99.9, 40), level(99.8, 30)])).toBe(false)
+  })
+
+  it('ignores a big order with a gap behind it', () => {
+    expect(thinTop([level(100, 500), level(90, 40), level(89, 30)])).toBe(false)
+  })
+
+  it('needs two levels', () => {
+    expect(thinTop([level(100, 1)])).toBe(false)
+  })
+})
+
+describe('score', () => {
+  it('scores a thin-top book lower', () => {
+    const fake = product({ bids: [level(100, 1), level(90, 50), level(89.9, 50)] })
+    expect(scoreProduct(fake).flags).toContain('thin-top')
+    expect(scoreProduct(fake).score).toBeLessThan(scoreProduct(product()).score)
+  })
+})
