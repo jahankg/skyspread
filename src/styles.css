@@ -407,7 +407,234 @@ select {
   }
 }
 
+/* ---------- order book ---------- */
+
+.orderbook {
+  font-size: 12px;
+}
+
+.ob-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 0.6fr;
+  padding: 2px 12px;
+}
+
+.ob-row > span:not(.ob-depth) {
+  position: relative;
+  text-align: right;
+}
+
+.ob-row > span:nth-child(2) {
+  text-align: left;
+}
+
+.ob-head {
+  color: var(--muted);
+  font-size: 11px;
+  padding-top: 8px;
+  padding-bottom: 6px;
+}
+
+.ob-head > span:first-child {
+  text-align: left;
+}
+
+.ob-depth {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  right: 0;
+}
+
+.ob-depth[data-side='bid'] {
+  background: var(--up-bg);
+}
+
+.ob-depth[data-side='ask'] {
+  background: var(--down-bg);
+}
+
+.ob-spread {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 12px;
+  margin: 2px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+/* ---------- calculator ---------- */
+
+.calc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+.calc-prices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.copy-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  cursor: pointer;
+  text-align: left;
+}
+
+.copy-price:hover {
+  border-color: var(--accent);
+}
+
+.copy-price .num {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.copy-price .muted {
+  font-size: 11px;
+}
+
+.copy-hint {
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.calc-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.kv dt {
+  color: var(--muted);
+}
+
+.kv dd {
+  margin: 0;
+  text-align: right;
+}
+
+.calc-warn {
+  margin: 0;
+  font-size: 12px;
+  color: var(--warn);
+}
+
+/* ---------- item header / stats ---------- */
+
+.item-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.item-title h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.item-title .muted {
+  font-size: 11px;
+}
+
+.item-price {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.item-stat {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+
+.item-stat .muted {
+  font-size: 11px;
+}
+
+.flags {
+  display: flex;
+  gap: 6px;
+}
+
+.flag {
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  font-size: 11px;
+  color: var(--warn);
+  background: rgba(247, 166, 0, 0.12);
+  cursor: help;
+}
+
+.item-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px 16px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
 /* ---------- live ticks ---------- */
+
+@keyframes flash-up {
+  from {
+    background: rgba(38, 166, 154, 0.45);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@keyframes flash-down {
+  from {
+    background: rgba(239, 83, 80, 0.45);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+.flash-up {
+  animation: flash-up 0.9s ease-out;
+  border-radius: 3px;
+}
+
+.flash-down {
+  animation: flash-down 0.9s ease-out;
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-up,
+  .flash-down {
+    animation: none;
+  }
+}
 
 .next-poll {
   color: var(--faint);

@@ -1,0 +1,30 @@
+import { compact, pct } from '../lib/format'
+import type { Scored } from '../lib/score'
+
+const HOURS_PER_WEEK = 168
+
+/** Market health numbers under the chart. Mostly the inputs that went into the score. */
+export function ItemStats({ row }: { row: Scored }) {
+  const p = row.product
+  const items: [string, string, string?][] = [
+    ['Insta-buys/h', compact(p.instaBuysWeek / HOURS_PER_WEEK, 1), 'Fills your sell offers'],
+    ['Insta-sells/h', compact(p.instaSellsWeek / HOURS_PER_WEEK, 1), 'Fills your buy orders'],
+    ['Balance', pct(row.balance, 0), '100% means both sides trade the same amount'],
+    ['Near top', String(row.crowding), 'Orders within 0.5% of the best price, both sides'],
+    ['Buy orders', compact(p.bidOrderCount, 1)],
+    ['Sell offers', compact(p.askOrderCount, 1)],
+    ['Bid depth', compact(p.bidDepth, 1), 'Units sitting in buy orders'],
+    ['Ask depth', compact(p.askDepth, 1), 'Units sitting in sell offers'],
+    ['Score', compact(row.score, 1)],
+  ]
+  return (
+    <div className="item-stats">
+      {items.map(([label, value, hint]) => (
+        <div key={label} className="item-stat" title={hint}>
+          <span className="muted">{label}</span>
+          <span className="num">{value}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
