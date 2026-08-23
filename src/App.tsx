@@ -1,9 +1,11 @@
 import { useMemo } from 'react'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { FlipCalculator } from './components/FlipCalculator'
 import { Header } from './components/Header'
 import { ItemHeader } from './components/ItemHeader'
 import { ItemStats } from './components/ItemStats'
 import { OrderBook } from './components/OrderBook'
+import { PriceChart } from './components/PriceChart'
 import { Screener } from './components/Screener'
 import { SettingsBar } from './components/SettingsBar'
 import { useBazaar } from './hooks/useBazaar'
@@ -43,6 +45,19 @@ export default function App() {
 
         <section className="center">
           {selected ? <ItemHeader row={selected} /> : <div />}
+          <ErrorBoundary
+            resetKey={selectedId}
+            fallback={(e, reset) => (
+              <div className="empty">
+                Chart crashed: {e.message}{' '}
+                <button className="btn" onClick={reset}>
+                  Retry
+                </button>
+              </div>
+            )}
+          >
+            <PriceChart itemId={selectedId} bid={selected?.product.bid ?? 0} ask={selected?.product.ask ?? 0} />
+          </ErrorBoundary>
           {selected && <ItemStats row={selected} />}
         </section>
 
