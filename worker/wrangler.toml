@@ -1,0 +1,20 @@
+name = "skyspread-recorder"
+main = "index.ts"
+compatibility_date = "2026-09-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+# Create the database with `npx wrangler d1 create skyspread`, paste the id
+# below, then apply the schema with
+# `npx wrangler d1 migrations apply skyspread --remote -c worker/wrangler.toml`
+[[d1_databases]]
+binding = "DB"
+database_name = "skyspread"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../migrations"
+
+[vars]
+TRACK_TOP = "30"
+TRACKED = ""
+RETENTION_DAYS = "7"
