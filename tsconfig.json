@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"]
   },
-  "include": ["src", "functions", "tests", "server", "worker"]
+  "include": ["src", "functions", "tests", "server", "worker", "collector"]
 }

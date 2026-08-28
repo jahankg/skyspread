@@ -1,0 +1,39 @@
+name: Collect bazaar
+
+# Snapshots every bazaar item into the R2 archive every 5 minutes and rolls
+# yesterday up into per-item history just after midnight UTC.
+# Needs repo secrets R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+# R2_BUCKET. Without them every run is a no-op.
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+    - cron: '20 0 * * *'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: collect or compact
+        default: collect
+
+# runs read-modify-write the same shard files, so never let two overlap
+concurrency:
+  group: collector
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx collector/run.ts ${{ github.event.schedule == '20 0 * * *' && 'compact' || inputs.task || 'collect' }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
