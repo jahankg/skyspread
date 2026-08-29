@@ -5,7 +5,8 @@
  * proxy in dev).
  */
 
-export type HistoryRange = 'hour' | 'day' | 'week'
+/** month only comes from our own archive, Coflnet doesn't serve it */
+export type HistoryRange = 'hour' | 'day' | 'week' | 'month'
 
 /**
  * One Coflnet sample. "buy" is the insta-buy price (our ask), "sell" is
@@ -63,6 +64,7 @@ export const TIMEFRAMES = [
   { label: '1H', range: 'hour', interval: 60 },
   { label: '1D', range: 'day', interval: 15 * 60 },
   { label: '1W', range: 'week', interval: 2 * 60 * 60 },
+  { label: '1M', range: 'month', interval: 8 * 60 * 60 },
 ] as const satisfies readonly { label: string; range: HistoryRange; interval: number }[]
 
 export type Timeframe = (typeof TIMEFRAMES)[number]
@@ -89,15 +91,21 @@ export function normalizeHistory(raw: RawHistoryPoint[]): HistoryPoint[] {
     .sort((a, b) => a.time - b.time)
 }
 
+/** Where the history came from: our own D1 recorder or the Coflnet fallback. */
+export type HistorySource = 'recorder' | 'archive' | 'coflnet'
+
 export async function fetchHistory(
   id: string,
   range: HistoryRange,
   fetchFn: typeof fetch = fetch,
   signal?: AbortSignal,
-): Promise<HistoryPoint[]> {
+): Promise<{ points: HistoryPoint[]; source: HistorySource }> {
   const res = await fetchFn(`/api/history/${encodeURIComponent(id)}/${range}`, { signal })
   if (!res.ok) throw new Error(`history request failed (${res.status})`)
-  return normalizeHistory(await res.json())
+  // the vite dev proxy goes straight to coflnet and doesn't set the header
+  const header = res.headers.get('x-history-source')
+  const source: HistorySource = header === 'recorder' || header === 'archive' ? header : 'coflnet'
+  return { points: normalizeHistory(await res.json()), source }
 }
 
 function sideValues(p: HistoryPoint, side: PriceSide): { close: number; high: number; low: number } {

@@ -20,6 +20,7 @@ test('loads points for the item', async () => {
   const { result } = renderHook(() => useHistory('A', 'day'))
   await waitFor(() => expect(result.current.points).toHaveLength(1))
   expect(result.current.loading).toBe(false)
+  expect(result.current.source).toBe('coflnet')
 })
 
 test('refetches when the range changes', async () => {

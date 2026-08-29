@@ -56,7 +56,19 @@ describe('fetchHistory', () => {
     const fake = vi.fn().mockResolvedValue(Response.json([raw('2026-08-17T19:00:00', 9, 11)]))
     const out = await fetchHistory('ENCHANTED_DIAMOND', 'day', fake)
     expect(fake.mock.calls[0][0]).toBe('/api/history/ENCHANTED_DIAMOND/day')
-    expect(out).toHaveLength(1)
+    expect(out.points).toHaveLength(1)
+    expect(out.source).toBe('coflnet')
+  })
+
+  it('recognises the archive source', async () => {
+    const res = Response.json([], { headers: { 'x-history-source': 'archive' } })
+    expect((await fetchHistory('X', 'month', vi.fn().mockResolvedValue(res))).source).toBe('archive')
+  })
+
+  it('reports when the data came from the recorder', async () => {
+    const res = Response.json([], { headers: { 'x-history-source': 'recorder' } })
+    const out = await fetchHistory('X', 'hour', vi.fn().mockResolvedValue(res))
+    expect(out.source).toBe('recorder')
   })
 
   it('throws on a bad status', async () => {

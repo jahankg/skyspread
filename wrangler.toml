@@ -1,0 +1,16 @@
+name = "skyspread"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-09-01"
+
+# Uncomment once the recorder's D1 database exists (see worker/wrangler.toml)
+# so /api/history can serve recorded data. Without it, history comes from Coflnet.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "skyspread"
+# database_id = "00000000-0000-0000-0000-000000000000"
+
+# Uncomment once the R2 bucket exists so /api/history can read the archive
+# the collector writes (see README, "Tracking every item").
+# [[r2_buckets]]
+# binding = "ARCHIVE"
+# bucket_name = "skyspread-archive"

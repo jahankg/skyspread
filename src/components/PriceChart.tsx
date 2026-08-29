@@ -25,6 +25,8 @@ const COLORS = {
   spread: 'rgba(41, 98, 255, 0.55)',
 }
 
+const SOURCE_LABEL = { recorder: 'SkySpread recorder', archive: 'SkySpread archive', coflnet: 'Coflnet' }
+
 interface Props {
   itemId: string | null
   bid: number
@@ -35,7 +37,7 @@ export function PriceChart({ itemId, bid, ask }: Props) {
   const [tf, setTf] = useState<Timeframe>(TIMEFRAMES[1])
   const [side, setSide] = useState<PriceSide>('mid')
   const [hover, setHover] = useState<Candle | null>(null)
-  const { points, loading, error } = useHistory(itemId, tf.range)
+  const { points, source, loading, error } = useHistory(itemId, tf.range)
 
   const candles = useMemo(() => toCandles(points, side, tf.interval), [points, side, tf])
   const spreads = useMemo(() => toSpreadBars(points, tf.interval), [points, tf])
@@ -153,6 +155,11 @@ export function PriceChart({ itemId, bid, ask }: Props) {
               C <b className={shown.close >= shown.open ? 'up' : 'down'}>{price(shown.close)}</b>
             </span>
             {lastSpread && !hover && <span className="muted">Spread {pct(lastSpread.value, 1)}</span>}
+            {source && (
+              <span className="muted" title="Where this history came from">
+                {SOURCE_LABEL[source]}
+              </span>
+            )}
           </div>
         )}
         <div ref={box} className="chart-canvas" />

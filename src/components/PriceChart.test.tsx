@@ -20,6 +20,15 @@ test('shows the latest candle in the legend', async () => {
   await waitFor(() => expect(screen.getByTestId('legend')).toHaveTextContent('C 120.0'))
 })
 
+test('labels where the history came from', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(Response.json(sample, { headers: { 'x-history-source': 'recorder' } })),
+  )
+  render(<PriceChart itemId="A" bid={110} ask={130} />)
+  expect(await screen.findByText('SkySpread recorder')).toBeInTheDocument()
+})
+
 test('switching to bid redraws from bid prices', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(sample)))
   render(<PriceChart itemId="A" bid={110} ask={130} />)
