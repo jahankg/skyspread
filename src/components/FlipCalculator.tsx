@@ -8,6 +8,8 @@ const HORIZONS = [1, 4, 12, 24]
 interface Props {
   row: Scored
   settings: ScoreSettings
+  /** Called with the planned order when you hit "Log to journal". */
+  onLog?: (order: { qty: number; buyPrice: number }) => void
 }
 
 function CopyPrice({ label, value }: { label: string; value: number }) {
@@ -31,9 +33,10 @@ function CopyPrice({ label, value }: { label: string; value: number }) {
   )
 }
 
-export function FlipCalculator({ row, settings }: Props) {
+export function FlipCalculator({ row, settings, onLog }: Props) {
   const [budgetText, setBudgetText] = useState(compact(settings.budget))
   const [hours, setHours] = useState(1)
+  const [logged, setLogged] = useState(false)
   useEffect(() => setBudgetText(compact(settings.budget)), [settings.budget])
 
   const budget = parseCoins(budgetText) ?? 0
@@ -99,6 +102,19 @@ export function FlipCalculator({ row, settings }: Props) {
         <dd className="num">{plan.units ? duration(plan.fillHours) : '—'}</dd>
       </dl>
       {row.profit <= 0 && <p className="calc-warn">Spread doesn't cover tax right now.</p>}
+      {onLog && (
+        <button
+          className="btn btn-primary"
+          disabled={plan.units === 0}
+          onClick={() => {
+            onLog({ qty: plan.units, buyPrice: plan.buyAt })
+            setLogged(true)
+            setTimeout(() => setLogged(false), 1500)
+          }}
+        >
+          {logged ? 'Logged ✓' : 'Log buy order to journal'}
+        </button>
+      )}
     </div>
   )
 }

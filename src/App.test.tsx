@@ -38,3 +38,24 @@ test('loads the bazaar and lets you switch items', async () => {
   fireEvent.click(screen.getAllByText('Enchanted Gold')[0])
   expect(await screen.findByRole('heading', { name: 'Enchanted Gold' })).toBeInTheDocument()
 })
+
+test('logging from the calculator shows up in the journal', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === BAZAAR_URL)
+        return Response.json({
+          success: true,
+          lastUpdated: Date.now(),
+          products: { ENCHANTED_DIAMOND: rawProduct() },
+        })
+      if (url.startsWith('/api/history')) return Response.json([])
+      return Response.json({ items: [] })
+    }),
+  )
+  render(<App />)
+  fireEvent.click(await screen.findByText('Log buy order to journal'))
+  fireEvent.click(screen.getByRole('button', { name: 'Journal' }))
+  expect(screen.getByText('buying')).toBeInTheDocument()
+  expect(screen.getByText('Enchanted Diamond')).toBeInTheDocument()
+})

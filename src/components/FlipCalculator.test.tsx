@@ -38,3 +38,16 @@ test('warns when the flip loses money', () => {
   render(<FlipCalculator row={scoreProduct(product({ bid: 100, ask: 100.5 }))} settings={DEFAULT_SETTINGS} />)
   expect(screen.getByText(/doesn't cover tax/)).toBeInTheDocument()
 })
+
+test('logs the planned order to the journal', () => {
+  const onLog = vi.fn()
+  render(<FlipCalculator row={row} settings={DEFAULT_SETTINGS} onLog={onLog} />)
+  fireEvent.click(screen.getByText('Log buy order to journal'))
+  expect(onLog).toHaveBeenCalledWith({ qty: 100, buyPrice: 100.1 })
+  expect(screen.getByText('Logged ✓')).toBeInTheDocument()
+})
+
+test('hides the log button when there is no journal to log to', () => {
+  render(<FlipCalculator row={row} settings={DEFAULT_SETTINGS} />)
+  expect(screen.queryByText(/Log buy order/)).not.toBeInTheDocument()
+})
