@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { AlertsMenu, Toasts } from './components/Alerts'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FlipCalculator } from './components/FlipCalculator'
 import { Header } from './components/Header'
@@ -9,9 +10,11 @@ import { OrderBook } from './components/OrderBook'
 import { PriceChart } from './components/PriceChart'
 import { Screener } from './components/Screener'
 import { SettingsBar } from './components/SettingsBar'
+import { useAlerts } from './hooks/useAlerts'
 import { useBazaar } from './hooks/useBazaar'
 import { useJournal } from './hooks/useJournal'
 import { useLocalStorage } from './hooks/useLocalStorage'
+import { statusByFlip } from './lib/alerts'
 import { DEFAULT_SETTINGS, scoreProduct, type ScoreSettings } from './lib/score'
 import './styles.css'
 
@@ -37,6 +40,7 @@ export default function App() {
     return p ? scoreProduct(p, settings) : null
   }, [products, selectedId, settings])
 
+  const alerts = useAlerts({ products, flips: journal.flips, watchlist, settings })
   const openItem = (id: string) => {
     setSelectedId(id)
     setView('terminal')
@@ -46,7 +50,20 @@ export default function App() {
 
   return (
     <div className="app">
-      <Header updatedAt={data?.updatedAt ?? null} nextAt={nextAt} error={error}>
+      <Header
+        updatedAt={data?.updatedAt ?? null}
+        nextAt={nextAt}
+        error={error}
+        actions={
+          <AlertsMenu
+            active={alerts.active}
+            settings={alerts.alertSettings}
+            onSettings={alerts.setAlertSettings}
+            onDesktop={alerts.enableDesktop}
+            onOpenItem={openItem}
+          />
+        }
+      >
         <nav className="nav">
           {VIEWS.map((v) => (
             <button key={v.id} className={`btn ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)}>
@@ -57,7 +74,7 @@ export default function App() {
         <SettingsBar settings={settings} onChange={setSettings} />
       </Header>
       {view === 'journal' ? (
-        <Journal journal={journal} products={products} onOpenItem={openItem} />
+        <Journal journal={journal} products={products} onOpenItem={openItem} status={statusByFlip(alerts.active)} />
       ) : (
         <main className="workspace">
           <Screener
@@ -115,6 +132,7 @@ export default function App() {
           </aside>
         </main>
       )}
+      <Toasts toasts={alerts.toasts} onDismiss={alerts.dismiss} onOpenItem={openItem} />
     </div>
   )
 }

@@ -22,6 +22,8 @@ interface Props {
   journal: JournalApi
   products: Product[]
   onOpenItem: (id: string) => void
+  /** optional status per flip id, e.g. "outbid", filled in by the alerts system */
+  status?: Record<string, string>
 }
 
 function download(name: string, text: string, type: string) {
@@ -33,7 +35,7 @@ function download(name: string, text: string, type: string) {
 
 const signClass = (n: number) => (n > 0 ? 'up' : n < 0 ? 'down' : '')
 
-export function Journal({ journal, products, onOpenItem }: Props) {
+export function Journal({ journal, products, onOpenItem, status = {} }: Props) {
   const { flips } = journal
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const open = flips.filter((f) => f.phase !== 'closed')
@@ -112,6 +114,7 @@ export function Journal({ journal, products, onOpenItem }: Props) {
                   key={`${f.id}:${f.phase}:${f.buyPrice}:${f.sellPrice}`}
                   flip={f}
                   product={byId.get(f.itemId)}
+                  status={status[f.id]}
                   journal={journal}
                   onOpenItem={onOpenItem}
                 />
@@ -227,11 +230,13 @@ export function Journal({ journal, products, onOpenItem }: Props) {
 function PositionRow({
   flip: f,
   product: p,
+  status,
   journal,
   onOpenItem,
 }: {
   flip: Flip
   product: Product | undefined
+  status?: string
   journal: JournalApi
   onOpenItem: (id: string) => void
 }) {
@@ -252,6 +257,7 @@ function PositionRow({
         <button className="link" onClick={() => onOpenItem(f.itemId)}>
           {f.itemName}
         </button>
+        {status && <span className="chip warn">{status}</span>}
         {f.note && <div className="flip-note muted">{f.note}</div>}
       </td>
       <td>
