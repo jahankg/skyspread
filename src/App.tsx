@@ -4,6 +4,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { FlipCalculator } from './components/FlipCalculator'
 import { Header } from './components/Header'
 import { Journal } from './components/Journal'
+import { Quant } from './components/Quant'
 import { ItemHeader } from './components/ItemHeader'
 import { ItemStats } from './components/ItemStats'
 import { OrderBook } from './components/OrderBook'
@@ -18,10 +19,11 @@ import { statusByFlip } from './lib/alerts'
 import { DEFAULT_SETTINGS, scoreProduct, type ScoreSettings } from './lib/score'
 import './styles.css'
 
-type View = 'terminal' | 'journal'
+type View = 'terminal' | 'quant' | 'journal'
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'terminal', label: 'Terminal' },
+  { id: 'quant', label: 'Quant' },
   { id: 'journal', label: 'Journal' },
 ]
 
@@ -75,6 +77,27 @@ export default function App() {
       </Header>
       {view === 'journal' ? (
         <Journal journal={journal} products={products} onOpenItem={openItem} status={statusByFlip(alerts.active)} />
+      ) : view === 'quant' ? (
+        <main className="workspace quant-layout">
+          <Screener
+            products={products}
+            settings={settings}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            watchlist={watchlist}
+            onToggleWatch={toggleWatch}
+          />
+          <section className="center quant-center">
+            {selected ? (
+              <>
+                <ItemHeader row={selected} />
+                <Quant key={selected.product.id} row={selected} settings={settings} />
+              </>
+            ) : (
+              <div className="empty">{data ? 'Pick an item from the screener' : 'Loading…'}</div>
+            )}
+          </section>
+        </main>
       ) : (
         <main className="workspace">
           <Screener
