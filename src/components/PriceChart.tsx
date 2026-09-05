@@ -6,6 +6,8 @@ import {
   HistogramSeries,
   LineStyle,
   createChart,
+  createSeriesMarkers,
+  type ISeriesMarkersPluginApi,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
@@ -13,6 +15,8 @@ import {
 } from 'lightweight-charts'
 import { useHistory } from '../hooks/useHistory'
 import { ChartCredit } from './ChartCredit'
+import { useLocalStorage } from '../hooks/useLocalStorage'
+import { eventMarkers, type EventMode } from '../lib/calendar/markers'
 import { pct, price } from '../lib/format'
 import { TIMEFRAMES, toCandles, toSpreadBars, type Candle, type PriceSide, type Timeframe } from '../lib/history'
 
@@ -37,16 +41,30 @@ export function PriceChart({ itemId, bid, ask }: Props) {
   const [tf, setTf] = useState<Timeframe>(TIMEFRAMES[1])
   const [side, setSide] = useState<PriceSide>('mid')
   const [hover, setHover] = useState<Candle | null>(null)
+  const [eventMode, setEventMode] = useLocalStorage<EventMode>('skyspread:chart-events', 'item')
   const { points, source, loading, error } = useHistory(itemId, tf.range)
 
   const candles = useMemo(() => toCandles(points, side, tf.interval), [points, side, tf])
   const spreads = useMemo(() => toSpreadBars(points, tf.interval), [points, tf])
+  const markers = useMemo(
+    () =>
+      itemId
+        ? eventMarkers(
+            candles.map((c) => c.time),
+            tf.interval,
+            itemId,
+            eventMode,
+          )
+        : [],
+    [candles, tf, itemId, eventMode],
+  )
 
   const box = useRef<HTMLDivElement>(null)
   const chart = useRef<IChartApi | null>(null)
   const candleSeries = useRef<ISeriesApi<'Candlestick'> | null>(null)
   const spreadSeries = useRef<ISeriesApi<'Histogram'> | null>(null)
   const lines = useRef<IPriceLine[]>([])
+  const markerApi = useRef<ISeriesMarkersPluginApi<UTCTimestamp> | null>(null)
 
   // build the chart once
   useEffect(() => {
@@ -80,6 +98,7 @@ export function PriceChart({ itemId, bid, ask }: Props) {
       1,
     )
     c.panes()[1]?.setStretchFactor(0.25)
+    markerApi.current = createSeriesMarkers(candleSeries.current, []) as ISeriesMarkersPluginApi<UTCTimestamp>
 
     c.subscribeCrosshairMove((param) => {
       const d = candleSeries.current && param.seriesData.get(candleSeries.current)
@@ -98,6 +117,18 @@ export function PriceChart({ itemId, bid, ask }: Props) {
     spreadSeries.current?.setData(spreads.map((s) => ({ time: s.time as UTCTimestamp, value: s.value * 100 })))
     chart.current?.timeScale().fitContent()
   }, [candles, spreads])
+
+  useEffect(() => {
+    markerApi.current?.setMarkers(
+      markers.map((m) => ({
+        time: m.time as UTCTimestamp,
+        position: 'aboveBar',
+        shape: 'arrowDown',
+        color: m.color,
+        text: m.text,
+      })),
+    )
+  }, [markers])
 
   // live bid/ask lines from the current snapshot, like the bid/ask lines on a real terminal
   useEffect(() => {
@@ -133,6 +164,20 @@ export function PriceChart({ itemId, bid, ask }: Props) {
           {(['bid', 'mid', 'ask'] as const).map((s) => (
             <button key={s} className={`btn ${s === side ? 'active' : ''}`} onClick={() => setSide(s)}>
               {s[0].toUpperCase() + s.slice(1)}
+            </button>
+          ))}
+        </div>
+        <div className="toolbar-sep" />
+        <div className="btn-group" role="group" aria-label="Calendar events">
+          {(
+            [
+              ['off', 'No events'],
+              ['item', 'Item events'],
+              ['all', 'All events'],
+            ] as const
+          ).map(([m, label]) => (
+            <button key={m} className={`btn ${m === eventMode ? 'active' : ''}`} onClick={() => setEventMode(m)}>
+              {label}
             </button>
           ))}
         </div>

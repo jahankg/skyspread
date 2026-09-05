@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { PriceChart } from './PriceChart'
 
 const sample = [
@@ -49,6 +49,15 @@ test('shows an error when history fails', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 502 })))
   render(<PriceChart itemId="A" bid={1} ask={2} />)
   expect(await screen.findByText(/Couldn't load history/)).toBeInTheDocument()
+})
+
+test('event marker mode is a three-way toggle', () => {
+  render(<PriceChart itemId={null} bid={0} ask={0} />)
+  const group = screen.getByRole('group', { name: 'Calendar events' })
+  expect(within(group).getByText('Item events')).toHaveClass('active')
+  fireEvent.click(within(group).getByText('All events'))
+  expect(within(group).getByText('All events')).toHaveClass('active')
+  expect(localStorage.getItem('skyspread:chart-events')).toBe('"all"')
 })
 
 test('credits TradingView with a link instead of the logo', () => {

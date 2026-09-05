@@ -1101,6 +1101,20 @@ select {
   white-space: normal;
 }
 
+/* ---------- calendar ---------- */
+
+.skyclock {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .skyclock {
+    display: none;
+  }
+}
+
 /* ---------- live ticks ---------- */
 
 @keyframes flash-up {

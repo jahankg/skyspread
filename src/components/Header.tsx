@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ago } from '../lib/format'
+import { SkyClock } from './SkyClock'
 
 interface Props {
   updatedAt: number | null
@@ -40,6 +41,7 @@ export function Header({ updatedAt, nextAt = null, error, children, actions }: P
       </div>
       {children}
       <div className="header-spacer" />
+      <SkyClock />
       <div className="live" title={error ?? undefined}>
         <span className={`live-dot ${status}`} />
         {error ? 'Connection issue' : updatedAt ? `Bazaar · ${ago(updatedAt, now)}` : 'Connecting…'}

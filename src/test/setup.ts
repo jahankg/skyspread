@@ -12,6 +12,7 @@ vi.mock('lightweight-charts', () => {
       timeScale: () => ({ fitContent: vi.fn() }),
       remove: vi.fn(),
     })),
+    createSeriesMarkers: vi.fn(() => ({ setMarkers: vi.fn() })),
     CandlestickSeries: {},
     BaselineSeries: {},
     HistogramSeries: {},
