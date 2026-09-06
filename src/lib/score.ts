@@ -1,7 +1,7 @@
 import { DEFAULT_TAX, hourlyThroughput, marginPct, orderPrices, profitPerItem } from './flip'
 import type { OrderLevel, Product } from './types'
 
-export type Flag = 'no-book' | 'negative' | 'thin' | 'wide' | 'lopsided' | 'thin-top'
+export type Flag = 'no-book' | 'negative' | 'thin' | 'wide' | 'lopsided' | 'thin-top' | 'pumped' | 'dumped'
 
 export const FLAG_LABELS: Record<Flag, string> = {
   'no-book': 'One side of the book is empty',
@@ -10,6 +10,8 @@ export const FLAG_LABELS: Record<Flag, string> = {
   wide: 'Margin over 50%, likely manipulated or dead',
   lopsided: 'Volume is very one-sided, risk of getting stuck with inventory',
   'thin-top': 'Best price is a tiny order far from the rest of the book, often a fake to make the spread look juicy',
+  pumped: "Price is well above its 24h median (or you'd be buying above it), likely a pump that will come back down",
+  dumped: 'Mid price is far below its 24h median, could rebound or keep falling',
 }
 
 export interface ScoreSettings {
@@ -40,6 +42,8 @@ export interface Scored {
   crowding: number
   flags: Flag[]
   score: number
+  /** mid vs its recent median (0.5 = 50% above), when we have history for it */
+  deviation: number | null
 }
 
 const THIN_PER_HOUR = 20
@@ -48,6 +52,8 @@ const LOPSIDED = 0.25
 const CROWD_BAND = 0.005
 const TOP_GAP = 0.03
 const TOP_SHARE = 0.25
+const PUMP = 0.2
+const BUY_PREMIUM = 0.08
 
 /**
  * Number of orders sitting within 0.5% of the best price on one side.
@@ -98,8 +104,14 @@ export function balance(instaBuysWeek: number, instaSellsWeek: number): number {
  * you can move per hour (your share of the flow, or what your budget covers,
  * whichever is smaller). That gets discounted for one-sided volume and for
  * crowded tops of book, and heavily cut if the margin looks too good to be true.
+ *
+ * `fair` is the item's recent median mid price, when we have history. It's
+ * flagged as pumped when the mid is more than 20% above it, or when your buy
+ * order would sit more than 8% above it (you'd be buying the pump), and that
+ * all but zeroes the score. This is the check that would have caught a pumped item sitting at
+ * the top of the list.
  */
-export function scoreProduct(p: Product, s: ScoreSettings = DEFAULT_SETTINGS): Scored {
+export function scoreProduct(p: Product, s: ScoreSettings = DEFAULT_SETTINGS, fair?: number): Scored {
   const { buyAt, sellAt } = orderPrices(p.bid, p.ask)
   const profit = profitPerItem(p.bid, p.ask, s.tax)
   const margin = marginPct(p.bid, p.ask, s.tax)
@@ -115,11 +127,19 @@ export function scoreProduct(p: Product, s: ScoreSettings = DEFAULT_SETTINGS): S
   if (margin > WIDE_MARGIN) flags.push('wide')
   if (bal < LOPSIDED) flags.push('lopsided')
   if (thinTop(p.bids) || thinTop(p.asks)) flags.push('thin-top')
+  const deviation = fair && fair > 0 && p.bid > 0 && p.ask > 0 ? (p.bid + p.ask) / 2 / fair - 1 : null
+  // a market maker should be buying below the item's normal price, not above it
+  const buyPremium = fair && fair > 0 && buyAt > 0 ? buyAt / fair - 1 : null
+  if ((deviation !== null && deviation > PUMP) || (buyPremium !== null && buyPremium > BUY_PREMIUM))
+    flags.push('pumped')
+  if (deviation !== null && deviation < -PUMP) flags.push('dumped')
 
   const coinsPerHour = profit > 0 ? profit * unitsPerHour : 0
   let score = (coinsPerHour * (0.5 + 0.5 * bal)) / (1 + 0.05 * crowd)
   if (flags.includes('wide')) score *= 0.3
   if (flags.includes('thin-top')) score *= 0.4
+  if (flags.includes('pumped')) score *= 0.05
+  if (flags.includes('dumped')) score *= 0.5
 
   return {
     product: p,
@@ -135,6 +155,7 @@ export function scoreProduct(p: Product, s: ScoreSettings = DEFAULT_SETTINGS): S
     crowding: crowd,
     flags,
     score,
+    deviation,
   }
 }
 
@@ -154,19 +175,20 @@ export const DEFAULT_FILTERS: ScreenFilters = {
 
 export type SortKey = 'score' | 'coinsPerHour' | 'margin' | 'throughput' | 'name' | 'bid'
 
-export const SERIOUS: Flag[] = ['no-book', 'negative', 'wide']
+export const SERIOUS: Flag[] = ['no-book', 'negative', 'wide', 'pumped']
 
-/** Scores everything, applies filters, and sorts high to low (A-Z for name). */
+/** Scores everything, applies filters, and sorts high to low (A-Z for name). `fair` maps id -> recent median mid. */
 export function screen(
   products: Product[],
   settings: ScoreSettings,
   filters: ScreenFilters,
   sortBy: SortKey = 'score',
+  fair: ReadonlyMap<string, number> = new Map(),
 ): Scored[] {
   const q = filters.query.trim().toLowerCase()
   const rows = products
     .filter((p) => !q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q))
-    .map((p) => scoreProduct(p, settings))
+    .map((p) => scoreProduct(p, settings, fair.get(p.id)))
     .filter(
       (r) =>
         r.throughput >= filters.minThroughput &&

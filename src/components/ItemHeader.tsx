@@ -25,7 +25,15 @@ export function ItemHeader({ row }: { row: Scored }) {
       {row.flags.length > 0 && (
         <div className="flags">
           {row.flags.map((f) => (
-            <span key={f} className="flag" title={FLAG_LABELS[f]}>
+            <span
+              key={f}
+              className="flag"
+              title={
+                (f === 'pumped' || f === 'dumped') && row.deviation !== null
+                  ? `${FLAG_LABELS[f]} (${row.deviation > 0 ? '+' : ''}${pct(row.deviation, 0)} vs 24h median)`
+                  : FLAG_LABELS[f]
+              }
+            >
               {f}
             </span>
           ))}

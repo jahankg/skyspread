@@ -12,12 +12,15 @@ import { PriceChart } from './components/PriceChart'
 import { Screener } from './components/Screener'
 import { SettingsBar } from './components/SettingsBar'
 import { useAlerts } from './hooks/useAlerts'
+import { useFairValues } from './hooks/useFairValues'
 import { useBazaar } from './hooks/useBazaar'
 import { useJournal } from './hooks/useJournal'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { statusByFlip } from './lib/alerts'
 import { DEFAULT_SETTINGS, scoreProduct, type ScoreSettings } from './lib/score'
 import './styles.css'
+
+const FAIR_VALUE_TOP = 25
 
 type View = 'terminal' | 'quant' | 'journal'
 
@@ -36,11 +39,22 @@ export default function App() {
   const journal = useJournal()
 
   const products = data?.products ?? []
+  // the pump guard needs each item's recent history, so only fetch it for the
+  // items that could end up near the top of the screener, plus the selected one
+  const fairIds = useMemo(() => {
+    const top = products
+      .map((p) => scoreProduct(p, settings))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, FAIR_VALUE_TOP)
+      .map((r) => r.product.id)
+    return selectedId && !top.includes(selectedId) ? [...top, selectedId] : top
+  }, [products, settings, selectedId])
+  const fair = useFairValues(fairIds)
 
   const selected = useMemo(() => {
     const p = products.find((x) => x.id === selectedId)
-    return p ? scoreProduct(p, settings) : null
-  }, [products, selectedId, settings])
+    return p ? scoreProduct(p, settings, fair.get(p.id)) : null
+  }, [products, selectedId, settings, fair])
 
   const alerts = useAlerts({ products, flips: journal.flips, watchlist, settings })
   const openItem = (id: string) => {
@@ -82,6 +96,7 @@ export default function App() {
           <Screener
             products={products}
             settings={settings}
+            fair={fair}
             selectedId={selectedId}
             onSelect={setSelectedId}
             watchlist={watchlist}
@@ -103,6 +118,7 @@ export default function App() {
           <Screener
             products={products}
             settings={settings}
+            fair={fair}
             selectedId={selectedId}
             onSelect={setSelectedId}
             watchlist={watchlist}

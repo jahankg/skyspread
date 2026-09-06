@@ -16,6 +16,8 @@ const MAX_ROWS = 150
 interface Props {
   products: Product[]
   settings: ScoreSettings
+  /** recent median mid per item, for the pump guard */
+  fair?: ReadonlyMap<string, number>
   selectedId: string | null
   onSelect: (id: string) => void
   watchlist: string[]
@@ -30,7 +32,7 @@ const COLUMNS: { key: SortKey; label: string; title: string }[] = [
   { key: 'score', label: 'Score', title: 'Coins/h adjusted for balance, competition and manipulation risk' },
 ]
 
-export function Screener({ products, settings, selectedId, onSelect, watchlist, onToggleWatch }: Props) {
+export function Screener({ products, settings, fair, selectedId, onSelect, watchlist, onToggleWatch }: Props) {
   const [filters, setFilters] = useState<ScreenFilters>(DEFAULT_FILTERS)
   const [sortBy, setSortBy] = useState<SortKey>('score')
   const [tab, setTab] = useState<'all' | 'watch'>('all')
@@ -38,8 +40,8 @@ export function Screener({ products, settings, selectedId, onSelect, watchlist, 
   const rows = useMemo(() => {
     const pool = tab === 'watch' ? products.filter((p) => watchlist.includes(p.id)) : products
     const f = tab === 'watch' ? { ...filters, hideFlagged: false, minThroughput: 0, maxPrice: Infinity } : filters
-    return screen(pool, settings, f, sortBy)
-  }, [products, settings, filters, sortBy, tab, watchlist])
+    return screen(pool, settings, f, sortBy, fair)
+  }, [products, settings, filters, sortBy, tab, watchlist, fair])
 
   const topScore = rows.reduce((m, r) => Math.max(m, r.score), 0)
   const set = <K extends keyof ScreenFilters>(k: K, v: ScreenFilters[K]) => setFilters((f) => ({ ...f, [k]: v }))

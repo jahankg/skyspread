@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { ItemHeader } from './ItemHeader'
 import { ItemStats } from './ItemStats'
-import { scoreProduct } from '../lib/score'
+import { DEFAULT_SETTINGS, scoreProduct } from '../lib/score'
 import { product } from '../test/fixtures'
 
 describe('ItemHeader', () => {
@@ -26,4 +26,9 @@ describe('ItemStats', () => {
     expect(screen.getByText('Insta-sells/h').nextSibling).toHaveTextContent('2k')
     expect(screen.getByText('Balance').nextSibling).toHaveTextContent('50%')
   })
+})
+
+test('explains how far a pumped item is from its median', () => {
+  render(<ItemHeader row={scoreProduct(product({ bid: 100, ask: 120 }), DEFAULT_SETTINGS, 55)} />)
+  expect(screen.getByText('pumped')).toHaveAttribute('title', expect.stringContaining('+100% vs 24h median'))
 })

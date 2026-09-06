@@ -143,7 +143,44 @@ describe('thinTop', () => {
   })
 })
 
-describe('score', () => {
+describe('pump guard', () => {
+  const p = product({ bid: 100, ask: 120 }) // mid 110
+
+  it('has no opinion without history', () => {
+    expect(scoreProduct(p).deviation).toBeNull()
+  })
+
+  it('flags a mid far above its recent median and buries the score', () => {
+    const normal = scoreProduct(p, DEFAULT_SETTINGS, 100)
+    const pumped = scoreProduct(p, DEFAULT_SETTINGS, 70)
+    expect(normal.flags).not.toContain('pumped')
+    expect(pumped.flags).toContain('pumped')
+    expect(pumped.deviation).toBeCloseTo(110 / 70 - 1)
+    expect(pumped.score).toBeLessThan(normal.score * 0.1)
+  })
+
+  it('flags buying above the normal price even when the mid looks only mildly high', () => {
+    // the Wither Catalyst case: bid 3.5M, ask 4.0M, 24h median 3.14M
+    const wither = product({ bid: 3_500_000.1, ask: 3_999_997.8 })
+    const r = scoreProduct(wither, DEFAULT_SETTINGS, 3_138_978)
+    expect(r.deviation).toBeLessThan(0.2)
+    expect(r.flags).toContain('pumped')
+  })
+
+  it('a normal spread around the median is fine', () => {
+    expect(scoreProduct(product({ bid: 95, ask: 105 }), DEFAULT_SETTINGS, 100).flags).not.toContain('pumped')
+  })
+
+  it('flags a dump the other way', () => {
+    expect(scoreProduct(p, DEFAULT_SETTINGS, 200).flags).toContain('dumped')
+  })
+
+  it('screen hides pumped items by default using the fair map', () => {
+    const items = [product({ id: 'PUMP', name: 'Pumped', bid: 100, ask: 130 }), product({ id: 'OK', name: 'Fine' })]
+    const rows = screen(items, DEFAULT_SETTINGS, DEFAULT_FILTERS, 'score', new Map([['PUMP', 60]]))
+    expect(rows.map((r) => r.product.id)).toEqual(['OK'])
+  })
+
   it('scores a thin-top book lower', () => {
     const fake = product({ bids: [level(100, 1), level(90, 50), level(89.9, 50)] })
     expect(scoreProduct(fake).flags).toContain('thin-top')
