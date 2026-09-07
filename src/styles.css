@@ -1115,6 +1115,91 @@ select {
   }
 }
 
+.calendar {
+  display: grid;
+  grid-template-columns: minmax(360px, 420px) 1fr;
+  gap: 1px;
+  min-height: 0;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.calendar > .panel {
+  overflow-y: auto;
+}
+
+.calendar-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 1100px) {
+  .calendar {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+}
+
+.event-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+}
+
+.event-row {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  grid-template-areas:
+    'dot name when'
+    '. date date';
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.event-row.static {
+  cursor: default;
+}
+
+.event-row:hover:not(.static),
+.event-row.active {
+  background: var(--panel-2);
+}
+
+.event-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  grid-area: dot;
+}
+
+.event-name {
+  grid-area: name;
+}
+
+.event-date {
+  grid-area: date;
+  font-size: 11px;
+}
+
+.event-when {
+  grid-area: when;
+  font-size: 12px;
+}
+
+.event-note {
+  padding: 10px 12px 0;
+}
+
 /* ---------- live ticks ---------- */
 
 @keyframes flash-up {

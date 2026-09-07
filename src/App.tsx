@@ -3,6 +3,7 @@ import { AlertsMenu, Toasts } from './components/Alerts'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FlipCalculator } from './components/FlipCalculator'
 import { Header } from './components/Header'
+import { Calendar } from './components/Calendar'
 import { Journal } from './components/Journal'
 import { Quant } from './components/Quant'
 import { ItemHeader } from './components/ItemHeader'
@@ -22,11 +23,12 @@ import './styles.css'
 
 const FAIR_VALUE_TOP = 25
 
-type View = 'terminal' | 'quant' | 'journal'
+type View = 'terminal' | 'quant' | 'calendar' | 'journal'
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'terminal', label: 'Terminal' },
   { id: 'quant', label: 'Quant' },
+  { id: 'calendar', label: 'Calendar' },
   { id: 'journal', label: 'Journal' },
 ]
 
@@ -91,6 +93,17 @@ export default function App() {
       </Header>
       {view === 'journal' ? (
         <Journal journal={journal} products={products} onOpenItem={openItem} status={statusByFlip(alerts.active)} />
+      ) : view === 'calendar' ? (
+        <Calendar
+          products={products}
+          settings={settings}
+          selected={selected?.product ?? null}
+          onOpenItem={openItem}
+          onPlan={(order) => {
+            journal.add({ ...order, tax: settings.tax })
+            setView('journal')
+          }}
+        />
       ) : view === 'quant' ? (
         <main className="workspace quant-layout">
           <Screener
