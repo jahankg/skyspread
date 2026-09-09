@@ -21,6 +21,8 @@ export function useJournal() {
     close: useCallback((id: string, soldAt: number) => update(id, (f) => closeFlip(f, soldAt)), [update]),
     remove: useCallback((id: string) => setFlips((all) => all.filter((f) => f.id !== id)), [setFlips]),
     importFlips: useCallback((incoming: Flip[]) => setFlips((all) => mergeJournals(all, incoming)), [setFlips]),
+    /** Replaces the whole journal, for bulk updates like the chat log import. */
+    replaceAll: useCallback((next: Flip[]) => setFlips(next), [setFlips]),
   }
 }
 

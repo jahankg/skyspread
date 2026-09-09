@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { AddFlipForm } from './AddFlipForm'
+import { ChatLogPanel } from './ChatLogPanel'
+import { useChatLog } from '../hooks/useChatLog'
 import { ChartCredit } from './ChartCredit'
 import { EquityChart } from './EquityChart'
 import { compact, duration, pct, price } from '../lib/format'
@@ -24,6 +26,7 @@ interface Props {
   onOpenItem: (id: string) => void
   /** optional status per flip id, e.g. "outbid", filled in by the alerts system */
   status?: Record<string, string>
+  tax?: number
 }
 
 function download(name: string, text: string, type: string) {
@@ -35,7 +38,7 @@ function download(name: string, text: string, type: string) {
 
 const signClass = (n: number) => (n > 0 ? 'up' : n < 0 ? 'down' : '')
 
-export function Journal({ journal, products, onOpenItem, status = {} }: Props) {
+export function Journal({ journal, products, onOpenItem, status = {}, tax = 0.0125 }: Props) {
   const { flips } = journal
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const open = flips.filter((f) => f.phase !== 'closed')
@@ -46,6 +49,7 @@ export function Journal({ journal, products, onOpenItem, status = {} }: Props) {
   const unrealized = open.reduce((s, f) => s + unrealizedProfit(f, byId.get(f.itemId)), 0)
   const [importErr, setImportErr] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const chat = useChatLog({ flips, replaceAll: journal.replaceAll, products, tax })
 
   const onImport = async (file: File) => {
     try {
@@ -78,6 +82,14 @@ export function Journal({ journal, products, onOpenItem, status = {} }: Props) {
           </div>
         ))}
       </div>
+
+      <ChatLogPanel
+        watching={chat.watching}
+        activity={chat.activity}
+        onWatch={chat.watch}
+        onStop={chat.stop}
+        onImport={chat.importFile}
+      />
 
       <section className="panel">
         <div className="panel-title">
@@ -241,10 +253,11 @@ function PositionRow({
   onOpenItem: (id: string) => void
 }) {
   const live = p ? orderPrices(p.bid, p.ask) : null
-  const yours = f.phase === 'buying' ? f.buyPrice : f.sellPrice!
+  // a selling flip can have no listing yet when it came from the chat log
+  const yours = f.phase === 'buying' ? f.buyPrice : f.sellPrice
   const best = f.phase === 'buying' ? p?.bid : p?.ask
   // buying: next step is listing it, so suggest the current undercut ask. selling: you sold at your listing.
-  const suggested = f.phase === 'buying' ? (live?.sellAt ?? f.buyPrice) : f.sellPrice!
+  const suggested = f.phase === 'buying' || f.sellPrice === null ? (live?.sellAt ?? f.buyPrice) : f.sellPrice
   const [next, setNext] = useState(suggested.toFixed(1))
   const n = Number(next)
   const unreal = unrealizedProfit(f, p)
@@ -264,7 +277,7 @@ function PositionRow({
         <span className={`chip ${f.phase}`}>{f.phase}</span>
       </td>
       <td className="num">{f.qty.toLocaleString('en-US')}</td>
-      <td className="num">{price(yours)}</td>
+      <td className="num">{yours === null ? 'not listed' : price(yours)}</td>
       <td className="num">{best ? price(best) : '—'}</td>
       <td className={`num ${signClass(unreal)}`}>{f.phase === 'selling' ? compact(unreal) : '—'}</td>
       <td>

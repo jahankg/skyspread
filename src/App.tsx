@@ -92,7 +92,13 @@ export default function App() {
         <SettingsBar settings={settings} onChange={setSettings} />
       </Header>
       {view === 'journal' ? (
-        <Journal journal={journal} products={products} onOpenItem={openItem} status={statusByFlip(alerts.active)} />
+        <Journal
+          journal={journal}
+          products={products}
+          onOpenItem={openItem}
+          status={statusByFlip(alerts.active)}
+          tax={settings.tax}
+        />
       ) : view === 'calendar' ? (
         <Calendar
           products={products}

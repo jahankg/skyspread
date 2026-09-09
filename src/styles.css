@@ -1254,3 +1254,30 @@ select {
 .chart-credit:hover {
   color: var(--muted);
 }
+
+/* ---------- chat log ---------- */
+
+.chatlog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px 0;
+}
+
+.chatlog-activity {
+  list-style: none;
+  margin: 0;
+  padding: 8px 12px 12px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+
+.chatlog-activity li {
+  padding: 2px 0;
+}
+
+code {
+  font-size: 11px;
+  color: var(--text);
+}

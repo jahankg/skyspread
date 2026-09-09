@@ -52,8 +52,8 @@ export function openFlip(
   }
 }
 
-/** Buy order filled, sell offer listed at `listAt`. */
-export function markBought(f: Flip, listAt: number, now = Date.now()): Flip {
+/** Buy order filled, sell offer listed at `listAt` (null if it isn't listed yet). */
+export function markBought(f: Flip, listAt: number | null, now = Date.now()): Flip {
   if (f.phase !== 'buying') return f
   return { ...f, phase: 'selling', sellPrice: listAt, boughtAt: now }
 }
