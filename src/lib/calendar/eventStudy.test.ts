@@ -62,3 +62,27 @@ describe('studyEvent / studyAll', () => {
     expect(studyAll([])).toEqual([])
   })
 })
+
+describe('coarse data', () => {
+  it('still measures a one-hour event on 2-hour bars, using bar highs for the peak', () => {
+    const [occ] = occurrences(spooky, start, start + 130 * 3_600_000)
+    const bars: HistoryPoint[] = []
+    const first = Math.floor(occ.start / 7_200_000) * 7_200_000 - 12 * 3_600_000
+    for (let t = first; t < occ.start + 12 * 3_600_000; t += 7_200_000) {
+      const spiking = t <= occ.start && occ.start < t + 7_200_000
+      bars.push({
+        time: t / 1000,
+        bid: 99,
+        ask: 101,
+        bidHigh: spiking ? 139 : 99,
+        bidLow: 99,
+        askHigh: spiking ? 141 : 101,
+        askLow: 101,
+      })
+    }
+    const imp = impactOf(bars, occ)
+    expect(imp).not.toBeNull()
+    expect(imp!.peak).toBeCloseTo(0.4)
+    expect(imp!.before).toBe(100)
+  })
+})

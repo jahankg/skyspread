@@ -35,27 +35,44 @@ export interface EventStudy {
 }
 
 const H = 3_600_000
-const MIN_SAMPLES = 2
 
 const mid = (p: HistoryPoint) => (p.bid + p.ask) / 2
+/** Bars carry highs, so a spike inside a 2-hour week bar still counts. Raw samples have high = close. */
+const high = (p: HistoryPoint) => (Math.max(p.bidHigh, p.bid) + Math.max(p.askHigh, p.ask)) / 2
 
-function midsIn(points: HistoryPoint[], from: number, to: number): number[] {
-  return points.filter((p) => p.time * 1000 >= from && p.time * 1000 < to).map(mid)
+function inRange(points: HistoryPoint[], from: number, to: number): HistoryPoint[] {
+  return points.filter((p) => p.time * 1000 >= from && p.time * 1000 < to)
 }
 
+/** Typical gap between samples in ms: ~5 minutes for day data, 2 hours for Coflnet's week. */
+function spacing(points: HistoryPoint[]): number {
+  if (points.length < 2) return 0
+  return median(points.slice(1).map((p, i) => (p.time - points[i].time) * 1000))
+}
+
+/**
+ * Windows stretch with the data's resolution: on 2-hour bars a one-hour
+ * event plus an hour after it would contain nothing, so "during" also takes
+ * in the bar the event started in and runs at least two bars, and "before"
+ * is at least three bars long.
+ */
 export function impactOf(points: HistoryPoint[], occ: Occurrence, pre = 6 * H, post = 1 * H): EventImpact | null {
-  const before = midsIn(points, occ.start - pre, occ.start)
-  const during = midsIn(points, occ.start, occ.end + post)
-  if (before.length < MIN_SAMPLES || during.length < MIN_SAMPLES) return null
+  const gap = spacing(points)
+  const from = occ.start - gap // the bar containing the start, if bars are coarse
+  const preW = Math.max(pre, 3 * gap)
+  const to = Math.max(occ.end + post, occ.start + 2 * gap)
+  const before = inRange(points, from - preW, from).map(mid)
+  const during = inRange(points, from + 1, to)
+  if (before.length < 2 || during.length < 1) return null
   const b = median(before)
-  const earlier = midsIn(points, occ.start - 24 * H - pre, occ.start - 24 * H)
+  const earlier = inRange(points, from - 24 * H - preW, from - 24 * H).map(mid)
   return {
     occurrence: occ,
     before: b,
-    during: median(during),
-    change: median(during) / b - 1,
-    peak: Math.max(...during) / b - 1,
-    runUp: earlier.length >= MIN_SAMPLES ? b / median(earlier) - 1 : null,
+    during: median(during.map(mid)),
+    change: median(during.map(mid)) / b - 1,
+    peak: Math.max(...during.map(high)) / b - 1,
+    runUp: earlier.length >= 2 ? b / median(earlier) - 1 : null,
   }
 }
 

@@ -49,7 +49,7 @@ export function Calendar({ products, settings, selected, onOpenItem, onPlan }: P
     () =>
       picked
         ? products
-            .filter((p) => isRelated(picked.event, p.id) && p.bid > 0)
+            .filter((p) => isRelated(picked.event, p.id) && p.bid > 0 && p.ask > 0)
             .map((p) => scoreProduct(p, settings))
             .sort((a, b) => b.throughput - a.throughput)
             .slice(0, MAX_RELATED)
