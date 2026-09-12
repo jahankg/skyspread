@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { compact, parseCoins } from '../lib/format'
-import type { ScoreSettings } from '../lib/score'
+import { LIQUIDITY_OPTIONS, type ScoreSettings } from '../lib/score'
 
 interface Props {
   settings: ScoreSettings
@@ -48,6 +48,24 @@ export function SettingsBar({ settings, onChange }: Props) {
           aria-label="Tax"
         >
           {TAX_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label
+        className="inline-field"
+        title="How strongly the screener prefers items that trade a lot. Thin items fill slowly and get pumped more."
+      >
+        <span className="field-label">Favor volume</span>
+        <select
+          className="input"
+          value={settings.liquidity}
+          onChange={(e) => onChange({ ...settings, liquidity: Number(e.target.value) })}
+          aria-label="Favor volume"
+        >
+          {LIQUIDITY_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>

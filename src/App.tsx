@@ -36,7 +36,9 @@ const VIEWS: { id: View; label: string }[] = [
 export default function App() {
   const { data, error, nextAt } = useBazaar()
   const [selectedId, setSelectedId] = useLocalStorage<string | null>('skyspread:selected', 'ENCHANTED_DIAMOND')
-  const [settings, setSettings] = useLocalStorage<ScoreSettings>('skyspread:settings', DEFAULT_SETTINGS)
+  const [storedSettings, setSettings] = useLocalStorage<ScoreSettings>('skyspread:settings', DEFAULT_SETTINGS)
+  // settings saved by an older version may be missing newer fields
+  const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...storedSettings }), [storedSettings])
   const [watchlist, setWatchlist] = useLocalStorage<string[]>('skyspread:watchlist', [])
   const [view, setView] = useLocalStorage<View>('skyspread:view', 'terminal')
   const journal = useJournal()

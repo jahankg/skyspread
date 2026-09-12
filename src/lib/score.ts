@@ -20,12 +20,41 @@ export interface ScoreSettings {
   budget: number
   /** Fraction of the hourly flow you expect to capture (0-1). */
   share: number
+  /**
+   * Units/hour at which an item gets half credit in the score, see
+   * liquidityFactor. Higher favours liquid items more strongly, 0 turns it off.
+   */
+  liquidity: number
 }
 
 export const DEFAULT_SETTINGS: ScoreSettings = {
   tax: DEFAULT_TAX,
   budget: 10_000_000,
   share: 0.1,
+  liquidity: 300,
+}
+
+/** Presets for the "favor volume" setting. */
+export const LIQUIDITY_OPTIONS = [
+  { value: 0, label: 'Off' },
+  { value: 100, label: 'Low' },
+  { value: 300, label: 'Medium' },
+  { value: 1500, label: 'High' },
+]
+
+/**
+ * How much of its coins/hour an item gets to keep in the score, from 0 to 1:
+ * throughput / (throughput + half). With half = 300 an item trading 80/h
+ * keeps ~21%, 800/h keeps ~73%, 5,000/h keeps ~94%.
+ *
+ * Why: coins/hour assumes you get your share of the flow, but in a thin
+ * market that's far from guaranteed. A handful of trades an hour means
+ * long, uncertain fills and an easy target for pumps, so a big expensive
+ * item with 80 trades/h shouldn't outrank one doing thousands.
+ */
+export function liquidityFactor(throughput: number, half: number): number {
+  if (half <= 0) return 1
+  return throughput > 0 ? throughput / (throughput + half) : 0
 }
 
 export interface Scored {
@@ -102,8 +131,9 @@ export function balance(instaBuysWeek: number, instaSellsWeek: number): number {
  *
  * The base number is expected coins/hr: profit per item times how many units
  * you can move per hour (your share of the flow, or what your budget covers,
- * whichever is smaller). That gets discounted for one-sided volume and for
- * crowded tops of book, and heavily cut if the margin looks too good to be true.
+ * whichever is smaller). That gets discounted for thin volume (see
+ * liquidityFactor), one-sided volume and crowded tops of book, and heavily
+ * cut if the margin looks too good to be true.
  *
  * `fair` is the item's recent median mid price, when we have history. It's
  * flagged as pumped when the mid is more than 20% above it, or when your buy
@@ -135,7 +165,8 @@ export function scoreProduct(p: Product, s: ScoreSettings = DEFAULT_SETTINGS, fa
   if (deviation !== null && deviation < -PUMP) flags.push('dumped')
 
   const coinsPerHour = profit > 0 ? profit * unitsPerHour : 0
-  let score = (coinsPerHour * (0.5 + 0.5 * bal)) / (1 + 0.05 * crowd)
+  const liquidity = liquidityFactor(throughput, s.liquidity ?? DEFAULT_SETTINGS.liquidity)
+  let score = (coinsPerHour * liquidity * (0.5 + 0.5 * bal)) / (1 + 0.05 * crowd)
   if (flags.includes('wide')) score *= 0.3
   if (flags.includes('thin-top')) score *= 0.4
   if (flags.includes('pumped')) score *= 0.05

@@ -36,3 +36,9 @@ test('clamps volume share to 1-100%', () => {
   fireEvent.change(screen.getByLabelText('Volume share percent'), { target: { value: '400' } })
   expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, share: 1 })
 })
+
+test('changes how strongly volume is favored', () => {
+  const onChange = setup()
+  fireEvent.change(screen.getByLabelText('Favor volume'), { target: { value: '1500' } })
+  expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, liquidity: 1500 })
+})

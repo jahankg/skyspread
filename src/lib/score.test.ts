@@ -1,4 +1,13 @@
-import { DEFAULT_FILTERS, DEFAULT_SETTINGS, balance, crowding, scoreProduct, screen, thinTop } from './score'
+import {
+  DEFAULT_FILTERS,
+  DEFAULT_SETTINGS,
+  balance,
+  crowding,
+  liquidityFactor,
+  scoreProduct,
+  screen,
+  thinTop,
+} from './score'
 import { level, product } from '../test/fixtures'
 
 describe('crowding', () => {
@@ -185,5 +194,30 @@ describe('pump guard', () => {
     const fake = product({ bids: [level(100, 1), level(90, 50), level(89.9, 50)] })
     expect(scoreProduct(fake).flags).toContain('thin-top')
     expect(scoreProduct(fake).score).toBeLessThan(scoreProduct(product()).score)
+  })
+})
+
+describe('liquidityFactor', () => {
+  it('is half credit at the half point and approaches 1 for liquid items', () => {
+    expect(liquidityFactor(300, 300)).toBe(0.5)
+    expect(liquidityFactor(80, 300)).toBeCloseTo(0.21, 2)
+    expect(liquidityFactor(5000, 300)).toBeGreaterThan(0.94)
+  })
+
+  it('off means no adjustment, no volume means no credit', () => {
+    expect(liquidityFactor(5, 0)).toBe(1)
+    expect(liquidityFactor(0, 300)).toBe(0)
+  })
+
+  it('lets a liquid item outrank a thin one with more coins/hour', () => {
+    // thin: 80/h of an expensive item; liquid: 5,000/h of a cheap one
+    const thin = product({ bid: 1_000_000, ask: 1_300_000, instaBuysWeek: 80 * 168, instaSellsWeek: 80 * 168 })
+    const liquid = product({ bid: 10_000, ask: 11_000, instaBuysWeek: 5000 * 168, instaSellsWeek: 5000 * 168 })
+    const settings = { ...DEFAULT_SETTINGS, budget: 300_000_000 }
+    const off = { ...settings, liquidity: 0 }
+    expect(scoreProduct(thin, off).score).toBeGreaterThan(scoreProduct(liquid, off).score)
+    expect(scoreProduct(liquid, { ...settings, liquidity: 1500 }).score).toBeGreaterThan(
+      scoreProduct(thin, { ...settings, liquidity: 1500 }).score,
+    )
   })
 })
