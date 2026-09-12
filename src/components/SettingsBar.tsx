@@ -28,7 +28,7 @@ export function SettingsBar({ settings, onChange }: Props) {
   return (
     <div className="settings-bar">
       <label className="inline-field">
-        Budget
+        <span className="field-label">Budget</span>
         <input
           className="input num"
           value={budgetText}
@@ -40,7 +40,7 @@ export function SettingsBar({ settings, onChange }: Props) {
         />
       </label>
       <label className="inline-field">
-        Tax
+        <span className="field-label">Tax</span>
         <select
           className="input"
           value={settings.tax}
@@ -55,7 +55,7 @@ export function SettingsBar({ settings, onChange }: Props) {
         </select>
       </label>
       <label className="inline-field" title="How much of each item's hourly volume you expect to fill">
-        Vol share
+        <span className="field-label">Vol share</span>
         <input
           className="input num"
           type="number"

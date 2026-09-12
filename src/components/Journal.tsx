@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from 'react'
 import { AddFlipForm } from './AddFlipForm'
 import { ChatLogPanel } from './ChatLogPanel'
 import { useChatLog } from '../hooks/useChatLog'
-import { ChartCredit } from './ChartCredit'
 import { EquityChart } from './EquityChart'
 import { compact, duration, pct, price } from '../lib/format'
 import { orderPrices } from '../lib/flip'
@@ -92,10 +91,7 @@ export function Journal({ journal, products, onOpenItem, status = {}, tax = 0.01
       />
 
       <section className="panel">
-        <div className="panel-title">
-          Equity curve
-          <ChartCredit />
-        </div>
+        <div className="panel-title">Equity curve</div>
         <EquityChart points={curve} />
       </section>
 

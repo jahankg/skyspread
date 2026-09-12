@@ -154,6 +154,12 @@ select {
   gap: 6px;
   font-size: 12px;
   color: var(--muted);
+  white-space: nowrap;
+}
+
+.toolbar-label {
+  font-size: 11px;
+  color: var(--faint);
 }
 
 .live-dot {
@@ -196,6 +202,7 @@ select {
   padding: 4px 8px;
   color: var(--muted);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .btn:hover {
@@ -390,6 +397,7 @@ select {
 }
 
 .inline-field {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -417,8 +425,10 @@ select {
 
 .chart-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
+  min-width: 0;
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
@@ -1241,18 +1251,23 @@ select {
   color: var(--faint);
 }
 
-.chart-credit {
-  margin-left: auto;
-  font-size: 10px;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--faint);
-  text-decoration: none;
+.about-menu {
+  width: 300px;
 }
 
-.chart-credit:hover {
-  color: var(--muted);
+.about-menu p {
+  margin: 0;
+  padding: 10px 12px 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.about-menu p:last-child {
+  padding-bottom: 12px;
+}
+
+.about-menu a {
+  color: var(--text);
 }
 
 /* ---------- chat log ---------- */
@@ -1280,4 +1295,33 @@ select {
 code {
   font-size: 11px;
   color: var(--text);
+}
+
+/* nothing in the panels should be able to push the page wider than the window */
+.workspace > *,
+.center,
+.chart-panel {
+  min-width: 0;
+}
+
+.header {
+  min-width: 0;
+}
+
+@media (max-width: 1250px) {
+  .next-poll,
+  .skyclock {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .settings-bar {
+    gap: 10px;
+    padding-left: 10px;
+  }
+  /* inputs keep their aria-labels and titles, the visible text is what doesn't fit */
+  .settings-bar .field-label {
+    display: none;
+  }
 }

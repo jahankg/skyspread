@@ -54,13 +54,8 @@ test('shows an error when history fails', async () => {
 test('event marker mode is a three-way toggle', () => {
   render(<PriceChart itemId={null} bid={0} ask={0} />)
   const group = screen.getByRole('group', { name: 'Calendar events' })
-  expect(within(group).getByText('Item events')).toHaveClass('active')
-  fireEvent.click(within(group).getByText('All events'))
-  expect(within(group).getByText('All events')).toHaveClass('active')
+  expect(within(group).getByText('Item')).toHaveClass('active')
+  fireEvent.click(within(group).getByText('All'))
+  expect(within(group).getByText('All')).toHaveClass('active')
   expect(localStorage.getItem('skyspread:chart-events')).toBe('"all"')
-})
-
-test('credits TradingView with a link instead of the logo', () => {
-  render(<PriceChart itemId={null} bid={0} ask={0} />)
-  expect(screen.getByRole('link', { name: /TradingView/ })).toHaveAttribute('href', 'https://www.tradingview.com/')
 })

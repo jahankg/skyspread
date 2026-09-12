@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { AboutMenu } from './components/AboutMenu'
 import { AlertsMenu, Toasts } from './components/Alerts'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FlipCalculator } from './components/FlipCalculator'
@@ -73,13 +74,16 @@ export default function App() {
         nextAt={nextAt}
         error={error}
         actions={
-          <AlertsMenu
-            active={alerts.active}
-            settings={alerts.alertSettings}
-            onSettings={alerts.setAlertSettings}
-            onDesktop={alerts.enableDesktop}
-            onOpenItem={openItem}
-          />
+          <>
+            <AlertsMenu
+              active={alerts.active}
+              settings={alerts.alertSettings}
+              onSettings={alerts.setAlertSettings}
+              onDesktop={alerts.enableDesktop}
+              onOpenItem={openItem}
+            />
+            <AboutMenu />
+          </>
         }
       >
         <nav className="nav">

@@ -14,7 +14,6 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { useHistory } from '../hooks/useHistory'
-import { ChartCredit } from './ChartCredit'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { eventMarkers, type EventMode } from '../lib/calendar/markers'
 import { pct, price } from '../lib/format'
@@ -76,7 +75,7 @@ export function PriceChart({ itemId, bid, ask }: Props) {
         textColor: COLORS.text,
         fontSize: 11,
         panes: { separatorColor: '#2a2e39' },
-        // credited with a text link in the toolbar instead, see ChartCredit
+        // credited in the header's info menu instead, see AboutMenu
         attributionLogo: false,
       },
       grid: { vertLines: { color: COLORS.grid }, horzLines: { color: COLORS.grid } },
@@ -168,20 +167,25 @@ export function PriceChart({ itemId, bid, ask }: Props) {
           ))}
         </div>
         <div className="toolbar-sep" />
+        <span className="toolbar-label">Events</span>
         <div className="btn-group" role="group" aria-label="Calendar events">
           {(
             [
-              ['off', 'No events'],
-              ['item', 'Item events'],
-              ['all', 'All events'],
+              ['off', 'Off', 'Hide calendar events'],
+              ['item', 'Item', "Only events that tend to move this item's price"],
+              ['all', 'All', 'Every yearly SkyBlock event'],
             ] as const
-          ).map(([m, label]) => (
-            <button key={m} className={`btn ${m === eventMode ? 'active' : ''}`} onClick={() => setEventMode(m)}>
+          ).map(([m, label, title]) => (
+            <button
+              key={m}
+              className={`btn ${m === eventMode ? 'active' : ''}`}
+              title={title}
+              onClick={() => setEventMode(m)}
+            >
               {label}
             </button>
           ))}
         </div>
-        <ChartCredit />
       </div>
 
       <div className="chart-area">
