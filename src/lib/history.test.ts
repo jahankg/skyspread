@@ -34,6 +34,12 @@ describe('normalizeHistory', () => {
     expect(out[0].ask).toBe(11)
   })
 
+  it('keeps weekly volume when the source has it', () => {
+    const [p] = normalizeHistory([{ ...raw('2026-08-17T19:00:00', 10, 12), buyMovingWeek: 500, sellMovingWeek: 700 }])
+    expect(p).toMatchObject({ buysWeek: 500, sellsWeek: 700 })
+    expect('buysWeek' in normalizeHistory([raw('2026-08-17T19:00:00', 10, 12)])[0]).toBe(false)
+  })
+
   it('drops samples with a zero price', () => {
     expect(normalizeHistory([raw('2026-08-17T19:00:00', 0, 12)])).toEqual([])
   })

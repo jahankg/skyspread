@@ -41,6 +41,9 @@ export interface HistoryPoint {
   bidLow: number
   askHigh: number
   askLow: number
+  /** rolling 7-day insta-buys / insta-sells at this point, when the source has them */
+  buysWeek?: number
+  sellsWeek?: number
 }
 
 export interface Candle {
@@ -86,6 +89,8 @@ export function normalizeHistory(raw: RawHistoryPoint[]): HistoryPoint[] {
       bidLow: Math.min(orClose(r.minSell, r.sell), r.sell),
       askHigh: Math.max(orClose(r.maxBuy, r.buy), r.buy),
       askLow: Math.min(orClose(r.minBuy, r.buy), r.buy),
+      ...(r.buyMovingWeek !== undefined ? { buysWeek: r.buyMovingWeek } : {}),
+      ...(r.sellMovingWeek !== undefined ? { sellsWeek: r.sellMovingWeek } : {}),
     }))
     .filter((p) => Number.isFinite(p.time) && p.bid > 0 && p.ask > 0 && Number.isFinite(p.bidHigh + p.askHigh))
     .sort((a, b) => a.time - b.time)

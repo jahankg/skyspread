@@ -69,16 +69,4 @@ export function r2BindingStore(bucket: R2BucketLike): Pick<ObjectStore, 'get'> {
   }
 }
 
-/** Runs `fn` over items with at most `limit` in flight. Keeps us polite to R2 and inside runner limits. */
-export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length)
-  let next = 0
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++
-      out[i] = await fn(items[i])
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  return out
-}
+export { mapLimit } from '../src/lib/async'

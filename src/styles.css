@@ -1325,3 +1325,22 @@ code {
     display: none;
   }
 }
+
+/* ---------- backtest ---------- */
+
+.backtest {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--border);
+}
+
+.bt-controls {
+  padding: 10px 12px 0;
+}
+
+.bt-sort {
+  padding: 8px 12px;
+}

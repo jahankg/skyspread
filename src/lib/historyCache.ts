@@ -39,3 +39,12 @@ export function fairValue(points: HistoryPoint[], nowMs = Date.now()): number | 
   const mids = points.filter((p) => p.time >= from && p.time < to).map((p) => (p.bid + p.ask) / 2)
   return mids.length >= 6 ? median(mids) : null
 }
+
+/**
+ * The longest history we can get for an item: the month from our own archive
+ * when it has real data, otherwise Coflnet's week.
+ */
+export async function loadLongestHistory(id: string, fetchFn: typeof fetch = fetch): Promise<HistoryPoint[]> {
+  const month = await loadHistory(id, 'month', fetchFn).catch(() => [])
+  return month.length > 50 ? month : loadHistory(id, 'week', fetchFn)
+}

@@ -4,6 +4,7 @@ import { AlertsMenu, Toasts } from './components/Alerts'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FlipCalculator } from './components/FlipCalculator'
 import { Header } from './components/Header'
+import { Backtest } from './components/Backtest'
 import { Calendar } from './components/Calendar'
 import { Journal } from './components/Journal'
 import { Quant } from './components/Quant'
@@ -24,12 +25,13 @@ import './styles.css'
 
 const FAIR_VALUE_TOP = 25
 
-type View = 'terminal' | 'quant' | 'calendar' | 'journal'
+type View = 'terminal' | 'quant' | 'calendar' | 'backtest' | 'journal'
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'terminal', label: 'Terminal' },
   { id: 'quant', label: 'Quant' },
   { id: 'calendar', label: 'Calendar' },
+  { id: 'backtest', label: 'Backtest' },
   { id: 'journal', label: 'Journal' },
 ]
 
@@ -105,6 +107,8 @@ export default function App() {
           status={statusByFlip(alerts.active)}
           tax={settings.tax}
         />
+      ) : view === 'backtest' ? (
+        <Backtest products={products} settings={settings} watchlist={watchlist} onOpenItem={openItem} />
       ) : view === 'calendar' ? (
         <Calendar
           products={products}
