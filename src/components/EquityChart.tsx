@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { localTickMark, localTime } from '../lib/chartTime'
 import { BaselineSeries, ColorType, createChart, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts'
 
 interface Props {
@@ -23,7 +24,8 @@ export function EquityChart({ points }: Props) {
       },
       grid: { vertLines: { visible: false }, horzLines: { color: '#2a2e39' } },
       rightPriceScale: { borderVisible: false },
-      timeScale: { borderVisible: false, timeVisible: true },
+      timeScale: { borderVisible: false, timeVisible: true, tickMarkFormatter: localTickMark },
+      localization: { timeFormatter: localTime },
       handleScroll: false,
       handleScale: false,
     })

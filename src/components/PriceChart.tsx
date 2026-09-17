@@ -15,6 +15,7 @@ import {
 } from 'lightweight-charts'
 import { useHistory } from '../hooks/useHistory'
 import { useLocalStorage } from '../hooks/useLocalStorage'
+import { localTickMark, localTime } from '../lib/chartTime'
 import { eventMarkers, type EventMode } from '../lib/calendar/markers'
 import { pct, price } from '../lib/format'
 import { TIMEFRAMES, toCandles, toSpreadBars, type Candle, type PriceSide, type Timeframe } from '../lib/history'
@@ -81,7 +82,8 @@ export function PriceChart({ itemId, bid, ask }: Props) {
       grid: { vertLines: { color: COLORS.grid }, horzLines: { color: COLORS.grid } },
       crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { borderColor: '#2a2e39' },
-      timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false },
+      timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false, tickMarkFormatter: localTickMark },
+      localization: { timeFormatter: localTime },
     })
     candleSeries.current = c.addSeries(CandlestickSeries, {
       upColor: COLORS.up,
