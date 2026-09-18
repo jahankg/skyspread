@@ -11,17 +11,10 @@ import type { Product } from './types'
  * Every `horizon` hours we stand at time t with only the data known at t,
  * score every item the way the screener does (weekly volume and bid/ask as
  * of t, the pump guard's 24h median from the day before t), take the top
- * `picks`, and run each as one flip over the next `horizon` hours:
- *
- *   buy order at bid + 0.1   fills if at some sample in the window the market
- *                            bid is at or below it (we'd be the top bid)
- *   sell offer at ask - 0.1  fills after that if some later sample's ask is
- *                            at or above it (we'd be the cheapest offer)
- *   otherwise                unsold units are dumped into the bid at the end
- *
- * Fills are judged on sample closes, not intrabar highs and lows, which is
- * the conservative choice. Position size is what the screener would plan:
- * your volume share for the horizon, capped by budget and the order limit.
+ * `picks`, and replay each as one flip over the next `horizon` hours along
+ * the item's real price path (see simulateTrade). Position size is what the
+ * screener would plan: your volume share for the horizon, capped by budget
+ * and the order limit.
  *
  * What it can't see: order book depth (no history of it), so crowding and
  * the thin-top check are off; and how much of the flow you'd really get.
@@ -112,7 +105,23 @@ export function productAt(s: ItemSeries, t: number): Product | null {
   }
 }
 
-/** Simulates one flip opened at t. */
+/**
+ * Replays one flip opened at t against the item's real samples, the way
+ * people actually flip:
+ *
+ *  - buy order at bid + 0.1. Between samples it fills at your share of the
+ *    insta-sell flow while it's still the top bid. If the market bid moves
+ *    above it, you relist one tick above the new bid.
+ *  - bought units go up as a sell offer at ask - 0.1 and fill at your share
+ *    of the insta-buy flow while it's the cheapest offer. If someone lists
+ *    below you, you relist one tick under them. That's how a falling price
+ *    eats into the profit.
+ *  - at the end, unfilled buys are cancelled and anything still held is
+ *    dumped into the bid.
+ *
+ * Judged on sample closes (2-hour bars on Coflnet's week view), so it can't
+ * see moves inside a bar.
+ */
 export function simulateTrade(
   s: ItemSeries,
   t: number,
@@ -122,19 +131,57 @@ export function simulateTrade(
   target: number,
   tax: number,
   flags: Flag[] = [],
+  rates: { buy: number; sell: number } = { buy: Infinity, sell: Infinity },
 ): Trade {
   const window = s.points.filter((p) => p.time > t && p.time <= t + horizonHours * H)
   const base = { time: t, itemId: s.product.id, itemName: s.product.name, units, entry, target, flags }
-  const fillAt = window.findIndex((p) => p.bid <= entry)
-  if (fillAt === -1 || !units) return { ...base, units: 0, exit: null, pnl: 0, cost: 0, outcome: 'unfilled' }
+  if (!units || !window.length) return { ...base, units: 0, exit: null, pnl: 0, cost: 0, outcome: 'unfilled' }
 
-  const cost = units * entry
-  const sold = window.slice(fillAt + 1).some((p) => p.ask >= target)
-  if (sold) return { ...base, exit: target, pnl: units * target * (1 - tax) - cost, cost, outcome: 'target' }
+  let buyAt = entry
+  let sellAt = target
+  let toBuy = units
+  let held = 0
+  let cost = 0
+  let proceeds = 0
+  let sold = 0
+  let prev = t
 
+  for (const p of window) {
+    const dt = (p.time - prev) / H
+    prev = p.time
+    // the book moved since our last look: chase it, like you would in-game
+    if (toBuy > 0 && p.bid > buyAt) buyAt = round(p.bid + 0.1)
+    if (p.ask < sellAt) sellAt = round(p.ask - 0.1)
+
+    const bought = Math.min(toBuy, Math.floor(rates.buy * dt))
+    toBuy -= bought
+    held += bought
+    cost += bought * buyAt
+
+    const n = Math.min(held, Math.floor(rates.sell * dt))
+    held -= n
+    sold += n
+    proceeds += n * sellAt * (1 - tax)
+  }
+
+  const filledUnits = units - toBuy
+  if (!filledUnits) return { ...base, units: 0, exit: null, pnl: 0, cost: 0, outcome: 'unfilled' }
   const last = window[window.length - 1]
-  return { ...base, exit: last.bid, pnl: units * last.bid * (1 - tax) - cost, cost, outcome: 'dumped' }
+  const dumped = held * last.bid * (1 - tax)
+  const pnl = proceeds + dumped - cost
+  return {
+    ...base,
+    units: filledUnits,
+    entry: cost / filledUnits,
+    // average price we got out at, before tax
+    exit: (proceeds / (1 - tax) + held * last.bid) / filledUnits,
+    pnl,
+    cost,
+    outcome: held > 0 ? 'dumped' : 'target',
+  }
 }
+
+const round = (x: number) => Math.round(x * 10) / 10
 
 function maxDrawdown(equity: number[]): number {
   let peak = 0
@@ -186,7 +233,11 @@ export function runBacktest(series: ItemSeries[], cfg: BacktestConfig): Backtest
           MAX_ORDER_UNITS,
         ),
       )
-      const trade = simulateTrade(s, t, horizonHours, units, r.buyAt, r.sellAt, settings.tax, r.flags)
+      const p = productAt(s, t)!
+      const trade = simulateTrade(s, t, horizonHours, units, r.buyAt, r.sellAt, settings.tax, r.flags, {
+        buy: (p.instaSellsWeek / 168) * settings.share,
+        sell: (p.instaBuysWeek / 168) * settings.share,
+      })
       trades.push(trade)
       total += trade.pnl
     }

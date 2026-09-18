@@ -43,23 +43,39 @@ describe('asOf / productAt', () => {
 })
 
 describe('simulateTrade', () => {
-  it('fills both sides in a steady market', () => {
+  const flow = { buy: 100, sell: 100 } // units/hour
+
+  it('fills both sides in a steady market and books the spread', () => {
     const s = series('A', 10, () => [100, 120])
-    const t = simulateTrade(s, 0, 4, 10, 100.1, 119.9, 0)
+    const t = simulateTrade(s, 0, 4, 100, 100.1, 119.9, 0, [], flow)
     expect(t.outcome).toBe('target')
-    expect(t.pnl).toBeCloseTo(10 * (119.9 - 100.1))
+    expect(t.units).toBe(100)
+    expect(t.pnl).toBeCloseTo(100 * (119.9 - 100.1))
   })
 
-  it('never fills the buy if the market runs away above it', () => {
+  it('chases a rising market, buying higher than planned', () => {
     const s = series('A', 10, (h) => [100 + h * 10, 130 + h * 10])
-    expect(simulateTrade(s, 0, 4, 10, 100.1, 129.9, 0).outcome).toBe('unfilled')
+    const t = simulateTrade(s, 0, 4, 100, 100.1, 129.9, 0, [], { buy: 50, sell: 0 })
+    expect(t.entry).toBeGreaterThan(100.1)
   })
 
-  it('dumps at the bid when the sell side never gets there', () => {
-    const s = series('A', 10, (h) => (h === 0 ? [100, 120] : [80, 90]))
-    const t = simulateTrade(s, 0, 4, 10, 100.1, 119.9, 0)
+  it('relists under a falling ask, and dumps what is left at the end', () => {
+    // price slides after entry; sell side only clears half the stock
+    const s = series('A', 10, (h) => (h === 0 ? [100, 120] : [90, 105]))
+    const t = simulateTrade(s, 0, 4, 400, 100.1, 119.9, 0, [], { buy: 1000, sell: 50 })
     expect(t.outcome).toBe('dumped')
-    expect(t.pnl).toBeCloseTo(10 * (80 - 100.1))
+    expect(t.pnl).toBeLessThan(0)
+    expect(t.exit).toBeGreaterThan(90) // part sold at the relisted 104.9, part dumped at 90
+  })
+
+  it('size is limited by flow over the horizon', () => {
+    const s = series('A', 10, () => [100, 120])
+    expect(simulateTrade(s, 0, 4, 1000, 100.1, 119.9, 0, [], { buy: 10, sell: 10 }).units).toBe(40)
+  })
+
+  it('nothing happens with no flow', () => {
+    const s = series('A', 10, () => [100, 120])
+    expect(simulateTrade(s, 0, 4, 10, 100.1, 119.9, 0, [], { buy: 0, sell: 0 }).outcome).toBe('unfilled')
   })
 })
 
