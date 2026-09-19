@@ -1,4 +1,4 @@
-import { linear, nearestIndex, niceTicks } from './scale'
+import { linear, nearestIndex, niceTicks, spreadLabels } from './scale'
 
 test('linear maps domain to range', () => {
   const s = linear(0, 10, 100, 200)
@@ -19,4 +19,27 @@ test('niceTicks picks round steps', () => {
 test('nearestIndex', () => {
   expect(nearestIndex([0, 1, 2, 3], 2.4)).toBe(2)
   expect(nearestIndex([0, 1, 2, 3], 99)).toBe(3)
+})
+
+describe('spreadLabels', () => {
+  it('leaves labels that are already apart alone', () => {
+    expect(spreadLabels([10, 50, 90], 12, 0, 100)).toEqual([10, 50, 90])
+  })
+
+  it('pushes close labels apart, keeping their order', () => {
+    const out = spreadLabels([40, 42], 12, 0, 100)
+    expect(out[1] - out[0]).toBeGreaterThanOrEqual(12)
+    expect(out[0]).toBe(40)
+  })
+
+  it('works regardless of input order', () => {
+    const out = spreadLabels([42, 40], 12, 0, 100)
+    expect(out[0] - out[1]).toBeGreaterThanOrEqual(12)
+  })
+
+  it('stays inside the plot', () => {
+    const out = spreadLabels([98, 99, 100], 12, 0, 100)
+    expect(Math.max(...out)).toBeLessThanOrEqual(100)
+    expect(out).toEqual([76, 88, 100])
+  })
 })

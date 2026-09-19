@@ -45,6 +45,30 @@ describe('LineChart', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('labels each line with its final value when asked', () => {
+    const { container } = render(
+      <LineChart series={series} formatX={String} formatY={(y) => y.toFixed(2)} label="fills" endLabels />,
+    )
+    const labels = [...container.querySelectorAll('.end-label')].map((t) => t.textContent)
+    expect(labels).toEqual(['● Buy 1.00', '● Sell 0.50'])
+  })
+
+  it('uses the given x ticks and tick formatter', () => {
+    const { container } = render(
+      <LineChart
+        series={series}
+        formatX={(x) => `hover ${x}`}
+        formatXTick={(x) => `tick ${x}`}
+        xTicks={[1]}
+        formatY={String}
+        label="fills"
+      />,
+    )
+    const axis = [...container.querySelectorAll('text.axis')].map((t) => t.textContent)
+    expect(axis).toContain('tick 1')
+    expect(axis.some((t) => t?.startsWith('hover'))).toBe(false)
+  })
+
   it('handles no data', () => {
     render(<LineChart series={[{ ...series[0], points: [] }]} formatX={String} formatY={String} label="x" />)
     expect(screen.getByText('No data')).toBeInTheDocument()

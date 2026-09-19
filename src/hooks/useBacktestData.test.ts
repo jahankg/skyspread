@@ -20,6 +20,16 @@ describe('pickUniverse', () => {
     expect(pickUniverse(items, 2).map((p) => p.id)).toEqual(['BUSY', 'MID'])
   })
 
+  it('thin universe takes slower items by coin volume', () => {
+    const thin = [
+      ...items,
+      product({ id: 'PRICEY', bid: 3_000_000, ask: 3_100_000, instaBuysWeek: 168 * 300, instaSellsWeek: 168 * 300 }),
+      product({ id: 'CHEAP', bid: 10, ask: 11, instaBuysWeek: 168 * 400, instaSellsWeek: 168 * 400 }),
+    ]
+    // BUSY trades too much, THIN (10/week) too little to flip
+    expect(pickUniverse(thin, 5, [], 'thin').map((p) => p.id)).toEqual(['PRICEY', 'MID', 'CHEAP'])
+  })
+
   it('adds watchlist items on top', () => {
     expect(pickUniverse(items, 1, ['THIN']).map((p) => p.id)).toEqual(['BUSY', 'THIN'])
   })

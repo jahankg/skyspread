@@ -4,19 +4,41 @@ import { loadLongestHistory } from '../lib/historyCache'
 import { mapLimit } from '../lib/async'
 import type { Product } from '../lib/types'
 
+export type UniverseKind = 'liquid' | 'thin'
+
+/** Units/hour band for the thin universe: tradeable, but slow enough to pump. */
+const THIN_BAND = [20, 500]
+
+const flow = (p: Product) => Math.min(p.instaBuysWeek, p.instaSellsWeek) / 168
+
 /**
- * The backtest universe: the most-traded items right now (plus your
- * watchlist). Picking by today's volume is a mild look-ahead bias, which the
- * page says out loud; the alternative is pulling history for all ~1,800
- * items from the browser, which is too slow to be useful.
+ * The backtest universe, plus your watchlist on top.
+ *
+ *   liquid  the most-traded items right now
+ *   thin    items doing 20-500 units/h, biggest coin volume first. These are
+ *           the expensive, slower items pumps go after (Wither Catalyst does
+ *           ~370/h at 3M each), so it's where the pump guard should earn its keep.
+ *
+ * Picking by today's volume is a mild look-ahead bias, which the page says
+ * out loud; the alternative is pulling history for all ~1,800 items from the
+ * browser, which is too slow to be useful.
  */
-export function pickUniverse(products: Product[], size: number, watchlist: string[] = []): Product[] {
-  const liquid = products
-    .filter((p) => p.bid > 0 && p.ask > 0)
-    .sort((a, b) => Math.min(b.instaBuysWeek, b.instaSellsWeek) - Math.min(a.instaBuysWeek, a.instaSellsWeek))
-    .slice(0, size)
-  const extra = products.filter((p) => watchlist.includes(p.id) && !liquid.includes(p))
-  return [...liquid, ...extra]
+export function pickUniverse(
+  products: Product[],
+  size: number,
+  watchlist: string[] = [],
+  kind: UniverseKind = 'liquid',
+): Product[] {
+  const open = products.filter((p) => p.bid > 0 && p.ask > 0)
+  const picked =
+    kind === 'liquid'
+      ? open.sort((a, b) => flow(b) - flow(a))
+      : open
+          .filter((p) => flow(p) >= THIN_BAND[0] && flow(p) < THIN_BAND[1])
+          .sort((a, b) => flow(b) * b.bid - flow(a) * a.bid)
+  const top = picked.slice(0, size)
+  const extra = products.filter((p) => watchlist.includes(p.id) && !top.includes(p))
+  return [...top, ...extra]
 }
 
 export function useBacktestData() {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { pickUniverse, useBacktestData } from '../hooks/useBacktestData'
+import { pickUniverse, useBacktestData, type UniverseKind } from '../hooks/useBacktestData'
+import { dayLabel, dayTicks } from '../lib/chartTime'
 import { STRATEGIES, runBacktest, type BacktestResult, type Strategy } from '../lib/backtest'
 import { compact, pct, price } from '../lib/format'
 import type { ScoreSettings } from '../lib/score'
@@ -61,10 +62,12 @@ function Pick<T extends number>({
  * something you have to believe.
  */
 export function Backtest({ products, settings, watchlist, onOpenItem }: Props) {
+  const [kind, setKind] = useState<UniverseKind>('liquid')
   const [size, setSize] = useState(40)
   const [picks, setPicks] = useState(5)
   const [horizon, setHorizon] = useState(4)
   const [shown, setShown] = useState<Strategy>('screener')
+  const [unit, setUnit] = useState<'coins' | 'capital'>('coins')
   const data = useBacktestData()
 
   const results = useMemo(() => {
@@ -87,6 +90,12 @@ export function Backtest({ products, settings, watchlist, onOpenItem }: Props) {
     return { n: skipped.length, pnl: skipped.reduce((a, t) => a + t.pnl, 0) }
   }, [results])
 
+  // what every strategy could have had tied up at once: a full budget in each pick
+  const capital = settings.budget * picks
+  const toUnit = (v: number) => (unit === 'coins' ? v : v / capital)
+  const formatPnl = (v: number) => (unit === 'coins' ? compact(v, 1) : pct(v, 1))
+  const equityTimes = results ? results.screener.equity.map((e) => e.time) : []
+
   const span = data.series.length
     ? (Math.max(...data.series.flatMap((s) => s.points.map((p) => p.time))) -
         Math.min(...data.series.flatMap((s) => s.points.map((p) => p.time)))) /
@@ -98,13 +107,25 @@ export function Backtest({ products, settings, watchlist, onOpenItem }: Props) {
       <section className="panel">
         <div className="panel-title">Backtest</div>
         <div className="quant-controls bt-controls">
+          <label className="inline-field">
+            Items
+            <select
+              className="input"
+              aria-label="Items"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as UniverseKind)}
+            >
+              <option value="liquid">Most traded</option>
+              <option value="thin">Thin &amp; pricey</option>
+            </select>
+          </label>
           <Pick label="Universe" value={size} options={[20, 40, 80]} onChange={setSize} />
           <Pick label="Picks" value={picks} options={[3, 5, 10]} onChange={setPicks} />
           <Pick label="Horizon" value={horizon} options={[2, 4, 8]} onChange={setHorizon} />
           <button
             className="btn btn-primary"
             disabled={data.loading || !products.length}
-            onClick={() => data.load(pickUniverse(products, size, watchlist))}
+            onClick={() => data.load(pickUniverse(products, size, watchlist, kind))}
           >
             {data.series.length ? 'Reload history' : 'Run backtest'}
           </button>
@@ -121,29 +142,49 @@ export function Backtest({ products, settings, watchlist, onOpenItem }: Props) {
           )}
         </div>
         <p className="qnote event-note">
-          Every {horizon} hours it scores the {size} most-traded items using only what was known at that moment, takes
-          the top {picks}, and plays each as one flip: buy order at bid + 0.1, sell offer at ask − 0.1, anything unsold
-          after {horizon}h dumped at the bid. Sizes follow your budget and {pct(settings.share, 0)} volume share. Tax
-          included.
+          Every {horizon} hours it scores the {size}{' '}
+          {kind === 'liquid'
+            ? 'most-traded items'
+            : 'biggest items by coin volume that trade 20–500 units an hour (where pumps happen)'}{' '}
+          using only what was known at that moment, takes the top {picks}, and plays each as one flip: buy order at bid
+          + 0.1, sell offer at ask − 0.1, anything unsold after {horizon}h dumped at the bid. Sizes follow your budget
+          and {pct(settings.share, 0)} volume share. Tax included.
         </p>
       </section>
 
       {results && (
         <>
           <section className="panel">
-            <div className="panel-title">Cumulative P&L</div>
+            <div className="panel-title">
+              Cumulative P&L
+              <div className="btn-group" role="group" aria-label="P&L unit">
+                <button className={`btn ${unit === 'coins' ? 'active' : ''}`} onClick={() => setUnit('coins')}>
+                  Coins
+                </button>
+                <button
+                  className={`btn ${unit === 'capital' ? 'active' : ''}`}
+                  title={`Profit as a share of the ${compact(capital)} a strategy can tie up at once (budget × ${picks} picks)`}
+                  onClick={() => setUnit('capital')}
+                >
+                  % of capital
+                </button>
+              </div>
+            </div>
             <div className="qcard-body">
               <LineChart
                 label="Cumulative profit by strategy"
-                height={240}
+                height={260}
                 series={STRATEGIES.map((s) => ({
                   name: s.name,
                   color: COLORS[s.id],
-                  points: results[s.id].equity.map((e) => ({ x: e.time, y: e.value })),
+                  points: results[s.id].equity.map((e) => ({ x: e.time, y: toUnit(e.value) })),
                 }))}
                 formatX={when}
-                formatY={(y) => compact(y, 1)}
-                marker={{ y: 0, label: 'break even' }}
+                xTicks={dayTicks(equityTimes[0], equityTimes[equityTimes.length - 1])}
+                formatXTick={(t) => dayLabel(t)}
+                formatY={formatPnl}
+                marker={{ y: 0, label: '' }}
+                endLabels
               />
             </div>
           </section>
@@ -211,7 +252,7 @@ export function Backtest({ products, settings, watchlist, onOpenItem }: Props) {
         <p className="qnote event-note">
           Limits: there's no history of order book depth, so crowding and the thin-top check are off here. Fills are
           judged on sample closes (Coflnet's week view is 2-hour bars), and assume you get your volume share whenever
-          you're at the top of the book. The universe is today's most-traded items, which slightly flatters every
+          you're at the top of the book. The universe is picked by today's volume, which slightly flatters every
           strategy. Treat the comparison between strategies as the signal, not the absolute coins.
         </p>
       </section>

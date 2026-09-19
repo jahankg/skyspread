@@ -991,6 +991,16 @@ select {
   stroke-dasharray: 3 3;
 }
 
+.qchart .end-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.qchart .end-value {
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 .qchart .crosshair {
   stroke: var(--faint);
 }
@@ -1327,6 +1337,10 @@ code {
 }
 
 /* ---------- backtest ---------- */
+
+.backtest > .panel {
+  flex-shrink: 0;
+}
 
 .backtest {
   display: flex;

@@ -25,3 +25,26 @@ export function nearestIndex(xs: number[], x: number): number {
   for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - x) < Math.abs(xs[best] - x)) best = i
   return best
 }
+
+/**
+ * Nudges label positions apart so none are closer than `gap` pixels, keeping
+ * their order and staying within [lo, hi]. Lines that end near each other
+ * (the screener with and without the pump guard, say) would otherwise print
+ * their labels on top of one another.
+ */
+export function spreadLabels(ys: number[], gap: number, lo: number, hi: number): number[] {
+  const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b])
+  const out = [...ys]
+  let prev = -Infinity
+  for (const i of order) {
+    out[i] = Math.max(out[i], prev + gap, lo)
+    prev = out[i]
+  }
+  // if the stack ran off the bottom, push it back up from there
+  let next = Infinity
+  for (const i of [...order].reverse()) {
+    out[i] = Math.min(out[i], next - gap, hi)
+    next = out[i]
+  }
+  return out
+}

@@ -31,3 +31,28 @@ export function localTime(time: unknown, locale?: string): string {
     hour12: false,
   })
 }
+
+/**
+ * Local midnights between two unix-second times, for an axis that spans days.
+ * Evenly spaced ticks from niceTicks land on times like 03:06, which say
+ * nothing; day boundaries are what you actually read a week-long chart by.
+ * Skips days to keep roughly `max` ticks.
+ */
+export function dayTicks(from: number, to: number, max = 8): number[] {
+  const d = new Date(from * 1000)
+  d.setHours(0, 0, 0, 0)
+  if (d.getTime() / 1000 < from) d.setDate(d.getDate() + 1)
+  const out: number[] = []
+  while (d.getTime() / 1000 <= to) {
+    out.push(d.getTime() / 1000)
+    d.setDate(d.getDate() + 1)
+  }
+  const step = Math.ceil(out.length / max)
+  return out.filter((_, i) => i % step === 0)
+}
+
+/** "Mon 17", for day ticks. */
+export function dayLabel(time: number, locale?: string): string {
+  const d = new Date(time * 1000)
+  return `${d.toLocaleString(locale, { weekday: 'short' })} ${d.getDate()}`
+}

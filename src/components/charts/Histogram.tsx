@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Bin } from '../../lib/quant/montecarlo'
 import { linear, niceTicks } from './scale'
+import { useWidth } from './useWidth'
 
 interface Props {
   bins: Bin[]
@@ -12,13 +13,18 @@ interface Props {
   height?: number
 }
 
-const W = 560
 const PAD = { top: 12, right: 12, bottom: 24, left: 12 }
 
 /** P&L distribution. Bins below zero are red, above are green. */
 export function Histogram({ bins, format, total, markers = [], label, height = 180 }: Props) {
   const [hover, setHover] = useState<number | null>(null)
-  if (!bins.length) return <div className="empty">No data</div>
+  const [box, W] = useWidth<HTMLDivElement>()
+  if (!bins.length)
+    return (
+      <div ref={box} className="empty">
+        No data
+      </div>
+    )
 
   const lo = bins[0].x0
   const hi = bins[bins.length - 1].x1
@@ -27,7 +33,7 @@ export function Histogram({ bins, format, total, markers = [], label, height = 1
   const barW = Math.max(1, (W - PAD.left - PAD.right) / bins.length - 2) // 2px gap between bars
 
   return (
-    <div className="qchart">
+    <div className="qchart" ref={box}>
       <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} onMouseLeave={() => setHover(null)}>
         <line x1={PAD.left} x2={W - PAD.right} y1={y(0)} y2={y(0)} className="grid" />
         {bins.map((b, i) => {

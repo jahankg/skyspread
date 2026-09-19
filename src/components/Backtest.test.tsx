@@ -49,3 +49,15 @@ test('switching strategy shows its flips', async () => {
   expect(screen.getByText(/Random: flips/)).toBeInTheDocument()
   expect(screen.getAllByText('sold').length).toBeGreaterThan(0)
 })
+
+test('P&L can be shown as a share of capital', async () => {
+  const settings = { ...DEFAULT_SETTINGS, budget: 1_000_000 }
+  const { container } = render(<Backtest products={products} settings={settings} watchlist={[]} onOpenItem={vi.fn()} />)
+  fireEvent.click(screen.getByText('Run backtest'))
+  await screen.findByText('Cumulative P&L')
+  const endLabels = () => [...container.querySelectorAll('.end-label')].map((t) => t.textContent ?? '')
+  expect(endLabels().some((t) => t.endsWith('%'))).toBe(false)
+  fireEvent.click(screen.getByText('% of capital'))
+  expect(endLabels()).toHaveLength(4)
+  expect(endLabels().every((t) => t.endsWith('%'))).toBe(true)
+})
