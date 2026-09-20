@@ -9,7 +9,16 @@ vi.mock('lightweight-charts', () => {
       addSeries: vi.fn(series),
       panes: () => [{}, { setStretchFactor: vi.fn() }],
       subscribeCrosshairMove: vi.fn(),
-      timeScale: () => ({ fitContent: vi.fn() }),
+      // 10px per bar, candle 0 centred at x = 0
+      timeScale: () => ({
+        fitContent: vi.fn(),
+        width: () => 2000,
+        logicalToCoordinate: (l: number) => l * 10,
+        subscribeVisibleLogicalRangeChange: vi.fn(),
+        unsubscribeVisibleLogicalRangeChange: vi.fn(),
+        subscribeSizeChange: vi.fn(),
+        unsubscribeSizeChange: vi.fn(),
+      }),
       remove: vi.fn(),
     })),
     createSeriesMarkers: vi.fn(() => ({ setMarkers: vi.fn() })),

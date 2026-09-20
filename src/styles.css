@@ -451,6 +451,37 @@ select {
   inset: 0;
 }
 
+.event-layer {
+  position: absolute;
+  inset: 0 0 28px 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.event-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.event-band-label {
+  position: absolute;
+  left: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 0 3px var(--bg);
+}
+
+.legend-event {
+  font-weight: 600;
+}
+
+.next-event b {
+  font-weight: 600;
+}
+
 .chart-legend {
   position: absolute;
   top: 8px;
