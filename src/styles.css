@@ -409,7 +409,7 @@ select {
   padding: 4px 6px;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 900px) {
   .settings-bar {
     display: none;
   }
@@ -1318,20 +1318,32 @@ code {
   min-width: 0;
 }
 
-@media (max-width: 1250px) {
+/*
+ * The header drops things as the window narrows, least useful first: setting
+ * labels (inputs keep their aria-labels and titles), then the SkyBlock clock
+ * and poll countdown, then the brand name and status text (the dot stays,
+ * with the text as its tooltip), then the settings entirely.
+ */
+@media (max-width: 1560px) {
+  .settings-bar {
+    gap: 10px;
+    padding-left: 10px;
+  }
+  .settings-bar .field-label {
+    display: none;
+  }
+}
+
+@media (max-width: 1360px) {
   .next-poll,
   .skyclock {
     display: none;
   }
 }
 
-@media (max-width: 1100px) {
-  .settings-bar {
-    gap: 10px;
-    padding-left: 10px;
-  }
-  /* inputs keep their aria-labels and titles, the visible text is what doesn't fit */
-  .settings-bar .field-label {
+@media (max-width: 1120px) {
+  .brand-name,
+  .live-text {
     display: none;
   }
 }

@@ -23,6 +23,8 @@ export function Header({ updatedAt, nextAt = null, error, children, actions }: P
 
   const status = error ? 'error' : updatedAt && now - updatedAt > STALE_MS ? 'stale' : ''
 
+  const statusText = error ? 'Connection issue' : updatedAt ? `Bazaar · ${ago(updatedAt, now)}` : 'Connecting…'
+
   return (
     <header className="header">
       <div className="brand">
@@ -37,14 +39,14 @@ export function Header({ updatedAt, nextAt = null, error, children, actions }: P
             strokeLinejoin="round"
           />
         </svg>
-        SkySpread
+        <span className="brand-name">SkySpread</span>
       </div>
       {children}
       <div className="header-spacer" />
       <SkyClock />
-      <div className="live" title={error ?? undefined}>
+      <div className="live" title={error ?? statusText}>
         <span className={`live-dot ${status}`} />
-        {error ? 'Connection issue' : updatedAt ? `Bazaar · ${ago(updatedAt, now)}` : 'Connecting…'}
+        <span className="live-text">{statusText}</span>
         {nextAt !== null && !error && updatedAt && (
           <span className="next-poll num" title="Hypixel publishes a new bazaar snapshot every 20 seconds">
             · next {Math.max(0, Math.ceil((nextAt - now) / 1000))}s
