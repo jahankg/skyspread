@@ -138,3 +138,37 @@ export function linearFit(x: number[], y: number[]): { a: number; b: number; res
   const a = my - b * mx
   return { a, b, residuals: y.map((yi, i) => yi - a - b * x[i]) }
 }
+
+/** Ranks from 1, ties sharing the average of the ranks they span. */
+export function ranks(xs: number[]): number[] {
+  const order = xs.map((_, i) => i).sort((a, b) => xs[a] - xs[b])
+  const out = new Array<number>(xs.length)
+  for (let i = 0; i < order.length;) {
+    let j = i
+    while (j + 1 < order.length && xs[order[j + 1]] === xs[order[i]]) j++
+    for (let k = i; k <= j; k++) out[order[k]] = (i + j) / 2 + 1
+    i = j + 1
+  }
+  return out
+}
+
+/**
+ * Spearman rank correlation: Pearson on the ranks, so it measures whether y
+ * tends to rise with x without caring about the shape. Bazaar data spans
+ * orders of magnitude, which would let a few huge items dominate Pearson.
+ */
+export function spearman(x: number[], y: number[]): number {
+  const rx = ranks(x)
+  const ry = ranks(y)
+  const mx = mean(rx)
+  const my = mean(ry)
+  let num = 0
+  let dx = 0
+  let dy = 0
+  for (let i = 0; i < rx.length; i++) {
+    num += (rx[i] - mx) * (ry[i] - my)
+    dx += (rx[i] - mx) ** 2
+    dy += (ry[i] - my) ** 2
+  }
+  return dx && dy ? num / Math.sqrt(dx * dy) : 0
+}

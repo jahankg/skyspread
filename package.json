@@ -20,7 +20,9 @@
     "recorder:dev": "wrangler dev -c worker/wrangler.toml --test-scheduled",
     "recorder:deploy": "wrangler deploy -c worker/wrangler.toml",
     "collect": "tsx collector/run.ts collect",
-    "compact": "tsx collector/run.ts compact"
+    "compact": "tsx collector/run.ts compact",
+    "watch-bazaar": "tsx scripts/watchBazaar.ts",
+    "beat-study": "tsx scripts/beatStudy.ts"
   },
   "dependencies": {
     "lightweight-charts": "^5.4.0",

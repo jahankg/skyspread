@@ -9,7 +9,9 @@ import {
   poisson,
   poissonCdf,
   quantile,
+  ranks,
   robustStd,
+  spearman,
   std,
   variance,
 } from './stats'
@@ -120,5 +122,40 @@ describe('linearFit', () => {
     expect(a).toBeCloseTo(1)
     expect(b).toBeCloseTo(2)
     expect(residuals.every((r) => Math.abs(r) < 1e-12)).toBe(true)
+  })
+})
+
+describe('ranks', () => {
+  it('ranks from 1 and averages ties', () => {
+    expect(ranks([10, 30, 20, 20])).toEqual([1, 4, 2.5, 2.5])
+  })
+})
+
+describe('spearman', () => {
+  it('is 1 for any increasing relationship, -1 for decreasing', () => {
+    const x = [1, 2, 3, 4, 5]
+    expect(
+      spearman(
+        x,
+        x.map((v) => v ** 3),
+      ),
+    ).toBeCloseTo(1)
+    expect(
+      spearman(
+        x,
+        x.map((v) => -Math.exp(v)),
+      ),
+    ).toBeCloseTo(-1)
+  })
+
+  it('is near 0 for unrelated data', () => {
+    const rng = mulberry32(3)
+    const x = Array.from({ length: 2000 }, () => rng())
+    const y = Array.from({ length: 2000 }, () => rng())
+    expect(Math.abs(spearman(x, y))).toBeLessThan(0.05)
+  })
+
+  it('is 0 when one side is constant', () => {
+    expect(spearman([1, 2, 3], [5, 5, 5])).toBe(0)
   })
 })
