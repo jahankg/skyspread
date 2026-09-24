@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { compact, parseCoins } from '../lib/format'
-import { LIQUIDITY_OPTIONS, type ScoreSettings } from '../lib/score'
+import { LIQUIDITY_OPTIONS, RELIST_OPTIONS, type ScoreSettings } from '../lib/score'
 
 interface Props {
   settings: ScoreSettings
@@ -66,6 +66,24 @@ export function SettingsBar({ settings, onChange }: Props) {
           aria-label="Favor volume"
         >
           {LIQUIDITY_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label
+        className="inline-field"
+        title="How often you check your orders and relist when someone beats your price. The less often, the more the screener avoids items where people keep beating you."
+      >
+        <span className="field-label">Check every</span>
+        <select
+          className="input"
+          value={settings.relistMinutes}
+          onChange={(e) => onChange({ ...settings, relistMinutes: Number(e.target.value) })}
+          aria-label="Check orders every"
+        >
+          {RELIST_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>

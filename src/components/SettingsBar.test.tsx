@@ -42,3 +42,9 @@ test('changes how strongly volume is favored', () => {
   fireEvent.change(screen.getByLabelText('Favor volume'), { target: { value: '1500' } })
   expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, liquidity: 1500 })
 })
+
+test('changes how often you check your orders', () => {
+  const onChange = setup()
+  fireEvent.change(screen.getByLabelText('Check orders every'), { target: { value: '15' } })
+  expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, relistMinutes: 15 })
+})

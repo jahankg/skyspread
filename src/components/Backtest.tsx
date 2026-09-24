@@ -250,10 +250,10 @@ export function Backtest({ products, settings, watchlist, onOpenItem }: Props) {
 
       <section className="panel">
         <p className="qnote event-note">
-          Limits: there's no history of order book depth, so crowding and the thin-top check are off here. Fills are
-          judged on sample closes (Coflnet's week view is 2-hour bars), and assume you get your volume share whenever
-          you're at the top of the book. The universe is picked by today's volume, which slightly flatters every
-          strategy. Treat the comparison between strategies as the signal, not the absolute coins.
+          Limits: there's no history of the order book, so how often items get beaten and the thin-top check are left
+          out here. Fills are judged on sample closes (Coflnet's week view is 2-hour bars), and assume you get your
+          volume share whenever you're at the top of the book. The universe is picked by today's volume, which slightly
+          flatters every strategy. Treat the comparison between strategies as the signal, not the absolute coins.
         </p>
       </section>
     </div>

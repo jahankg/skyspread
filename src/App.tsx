@@ -17,10 +17,12 @@ import { SettingsBar } from './components/SettingsBar'
 import { useAlerts } from './hooks/useAlerts'
 import { useFairValues } from './hooks/useFairValues'
 import { useBazaar } from './hooks/useBazaar'
+import { useBeatLog } from './hooks/useBeatLog'
 import { useJournal } from './hooks/useJournal'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { statusByFlip } from './lib/alerts'
 import { DEFAULT_SETTINGS, scoreProduct, type ScoreSettings } from './lib/score'
+import { beatsPerHour } from './lib/undercuts'
 import './styles.css'
 
 const FAIR_VALUE_TOP = 25
@@ -46,22 +48,23 @@ export default function App() {
   const journal = useJournal()
 
   const products = data?.products ?? []
+  const beatLog = useBeatLog(data)
   // the pump guard needs each item's recent history, so only fetch it for the
   // items that could end up near the top of the screener, plus the selected one
   const fairIds = useMemo(() => {
     const top = products
-      .map((p) => scoreProduct(p, settings))
+      .map((p) => scoreProduct(p, settings, undefined, beatsPerHour(beatLog[p.id])))
       .sort((a, b) => b.score - a.score)
       .slice(0, FAIR_VALUE_TOP)
       .map((r) => r.product.id)
     return selectedId && !top.includes(selectedId) ? [...top, selectedId] : top
-  }, [products, settings, selectedId])
+  }, [products, settings, selectedId, beatLog])
   const fair = useFairValues(fairIds)
 
   const selected = useMemo(() => {
     const p = products.find((x) => x.id === selectedId)
-    return p ? scoreProduct(p, settings, fair.get(p.id)) : null
-  }, [products, selectedId, settings, fair])
+    return p ? scoreProduct(p, settings, fair.get(p.id), beatsPerHour(beatLog[p.id])) : null
+  }, [products, selectedId, settings, fair, beatLog])
 
   const alerts = useAlerts({ products, flips: journal.flips, watchlist, settings })
   const openItem = (id: string) => {
@@ -126,6 +129,7 @@ export default function App() {
             products={products}
             settings={settings}
             fair={fair}
+            beats={beatLog}
             selectedId={selectedId}
             onSelect={setSelectedId}
             watchlist={watchlist}
@@ -148,6 +152,7 @@ export default function App() {
             products={products}
             settings={settings}
             fair={fair}
+            beats={beatLog}
             selectedId={selectedId}
             onSelect={setSelectedId}
             watchlist={watchlist}

@@ -74,3 +74,24 @@ test('empty watchlist has a hint', () => {
   fireEvent.click(screen.getByRole('button', { name: /Watchlist/ }))
   expect(screen.getByText(/Star items/)).toBeInTheDocument()
 })
+
+test('shows how often each item gets beaten, measured or estimated', () => {
+  setup({ beats: { APPLE: { bidBeats: 6, askBeats: 12, seconds: 3600 } } })
+  const apple = screen.getByText('Apple').closest('tr')!
+  const banana = screen.getByText('Banana').closest('tr')!
+  // measured: 6 + 12 per hour, nudged up slightly for beats a snapshot can hide
+  expect(within(apple).getByText(/^18\.\d$/)).toHaveAttribute('title', expect.stringContaining('measured'))
+  // not watched yet: estimated, marked with ~
+  expect(within(banana).getByText(/^~/)).toHaveAttribute('title', expect.stringContaining('estimated'))
+})
+
+test('beaten sorts least beaten first', () => {
+  setup({
+    beats: {
+      APPLE: { bidBeats: 30, askBeats: 30, seconds: 3600 },
+      BANANA: { bidBeats: 0, askBeats: 0, seconds: 3600 },
+    },
+  })
+  fireEvent.click(screen.getByText('Beaten/h'))
+  expect(rowNames()).toEqual(['Banana', 'Apple'])
+})

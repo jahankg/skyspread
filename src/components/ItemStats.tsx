@@ -11,6 +11,21 @@ export function ItemStats({ row }: { row: Scored }) {
     ['Insta-sells/h', compact(p.instaSellsWeek / HOURS_PER_WEEK, 1), 'Fills your buy orders'],
     ['Balance', pct(row.balance, 0), '100% means both sides trade the same amount'],
     ['Near top', String(row.crowding), 'Orders within 0.5% of the best price, both sides'],
+    [
+      'Outbid/h',
+      (row.beats.measured ? '' : '~') + row.beats.bid.toFixed(1),
+      'How often someone places a buy order above the best one. ~ = estimated until watched for 10 minutes',
+    ],
+    [
+      'Undercut/h',
+      (row.beats.measured ? '' : '~') + row.beats.ask.toFixed(1),
+      'How often someone lists a sell offer below the best one. ~ = estimated until watched for 10 minutes',
+    ],
+    [
+      'On top',
+      pct(row.onTop, 0),
+      'Share of the time your orders stay the best price, if you check them as often as the Check every setting says',
+    ],
     ['Buy orders', compact(p.bidOrderCount, 1)],
     ['Sell offers', compact(p.askOrderCount, 1)],
     ['Bid depth', compact(p.bidDepth, 1), 'Units sitting in buy orders'],

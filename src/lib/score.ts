@@ -1,5 +1,6 @@
 import { DEFAULT_TAX, hourlyThroughput, marginPct, orderPrices, profitPerItem } from './flip'
 import type { OrderLevel, Product } from './types'
+import { beatsPerHour, type BeatLog } from './undercuts'
 
 export type Flag = 'no-book' | 'negative' | 'thin' | 'wide' | 'lopsided' | 'thin-top' | 'pumped' | 'dumped'
 
@@ -25,6 +26,11 @@ export interface ScoreSettings {
    * liquidityFactor. Higher favours liquid items more strongly, 0 turns it off.
    */
   liquidity: number
+  /**
+   * How often you check your orders and relist when beaten, in minutes.
+   * The longer you leave them, the more being beaten costs you.
+   */
+  relistMinutes: number
 }
 
 export const DEFAULT_SETTINGS: ScoreSettings = {
@@ -32,7 +38,15 @@ export const DEFAULT_SETTINGS: ScoreSettings = {
   budget: 10_000_000,
   share: 0.1,
   liquidity: 300,
+  relistMinutes: 5,
 }
+
+/** Presets for the "check orders every" setting. */
+export const RELIST_OPTIONS = [
+  { value: 1, label: '1 min' },
+  { value: 5, label: '5 min' },
+  { value: 15, label: '15 min' },
+]
 
 /** Presets for the "favor volume" setting. */
 export const LIQUIDITY_OPTIONS = [
@@ -57,6 +71,50 @@ export function liquidityFactor(throughput: number, half: number): number {
   return throughput > 0 ? throughput / (throughput + half) : 0
 }
 
+/** Beats per hour on each side; `measured` is false when estimated from the order book. */
+export interface BeatRates {
+  bid: number
+  ask: number
+  measured: boolean
+}
+
+// beats/h ≈ e^A · (crowd + 1)^B - 1, fitted with scripts/beatStudy.ts on 25
+// minutes of live snapshots (2,070 item sides). It's a weak fit (R² 0.12 on
+// log scale): the order book only hints at how contested an item is, which
+// is why a rate measured live replaces it as soon as there is one.
+const BEAT_FIT_A = 0.422
+const BEAT_FIT_B = 0.547
+
+/**
+ * Best guess at how often one side gets beaten when we haven't watched the
+ * item yet, from how many orders are packed near the best price.
+ */
+export function estimateBeats(crowd: number): number {
+  return Math.max(0, Math.exp(BEAT_FIT_A) * (crowd + 1) ** BEAT_FIT_B - 1)
+}
+
+/**
+ * Share of the time your order is the best price. Beats arrive at
+ * `beatsPerHour`; after one you wait on average half a relist interval
+ * before you notice and fix it. So you're on top for 1/u of every
+ * 1/u + R/2 hours.
+ */
+export function timeOnTop(beatsPerHour: number, relistMinutes = DEFAULT_SETTINGS.relistMinutes): number {
+  return 1 / (1 + (beatsPerHour * relistMinutes) / 60 / 2)
+}
+
+/**
+ * How much of the expected flow you actually get, given both sides get
+ * beaten. A flip is a buy phase then a sell phase, each slowed down by
+ * 1 / timeOnTop, so the cycle as a whole runs at the harmonic mean of the two.
+ */
+export function competitionFactor(
+  r: Pick<BeatRates, 'bid' | 'ask'>,
+  relistMinutes = DEFAULT_SETTINGS.relistMinutes,
+): number {
+  return 2 / (1 / timeOnTop(r.bid, relistMinutes) + 1 / timeOnTop(r.ask, relistMinutes))
+}
+
 export interface Scored {
   product: Product
   buyAt: number
@@ -69,6 +127,9 @@ export interface Scored {
   coinsPerHour: number
   balance: number
   crowding: number
+  beats: BeatRates
+  /** share of the flow you keep after being beaten, see competitionFactor */
+  onTop: number
   flags: Flag[]
   score: number
   /** mid vs its recent median (0.5 = 50% above), when we have history for it */
@@ -130,10 +191,11 @@ export function balance(instaBuysWeek: number, instaSellsWeek: number): number {
  * Rates how good an item is to market make right now.
  *
  * The base number is expected coins/hr: profit per item times how many units
- * you can move per hour (your share of the flow, or what your budget covers,
- * whichever is smaller). That gets discounted for thin volume (see
- * liquidityFactor), one-sided volume and crowded tops of book, and heavily
- * cut if the margin looks too good to be true.
+ * you can move per hour: your share of the flow while your orders aren't
+ * beaten, or what your budget covers, whichever is smaller. `beats` is the measured rate from watching live snapshots; without
+ * it the rate is estimated from how crowded the top of the book is. That gets
+ * discounted for thin volume (see liquidityFactor) and one-sided volume, and
+ * heavily cut if the margin looks too good to be true.
  *
  * `fair` is the item's recent median mid price, when we have history. It's
  * flagged as pumped when the mid is more than 20% above it, or when your buy
@@ -141,14 +203,25 @@ export function balance(instaBuysWeek: number, instaSellsWeek: number): number {
  * all but zeroes the score. This is the check that would have caught a pumped item sitting at
  * the top of the list.
  */
-export function scoreProduct(p: Product, s: ScoreSettings = DEFAULT_SETTINGS, fair?: number): Scored {
+export function scoreProduct(
+  p: Product,
+  s: ScoreSettings = DEFAULT_SETTINGS,
+  fair?: number,
+  beats?: { bid: number; ask: number } | null,
+): Scored {
   const { buyAt, sellAt } = orderPrices(p.bid, p.ask)
   const profit = profitPerItem(p.bid, p.ask, s.tax)
   const margin = marginPct(p.bid, p.ask, s.tax)
   const throughput = hourlyThroughput(p.instaBuysWeek, p.instaSellsWeek)
-  const unitsPerHour = buyAt > 0 ? Math.min(throughput * s.share, s.budget / buyAt) : 0
   const bal = balance(p.instaBuysWeek, p.instaSellsWeek)
   const crowd = crowding(p.bids) + crowding(p.asks)
+  const rates: BeatRates = beats
+    ? { ...beats, measured: true }
+    : { bid: estimateBeats(crowding(p.bids)), ask: estimateBeats(crowding(p.asks)), measured: false }
+  const onTop = competitionFactor(rates, s.relistMinutes ?? DEFAULT_SETTINGS.relistMinutes)
+  // getting beaten only costs you when the flow is what limits your fills; on
+  // a huge-volume item your budget runs out first and you fill anyway
+  const unitsPerHour = buyAt > 0 ? Math.min(throughput * s.share * onTop, s.budget / buyAt) : 0
 
   const flags: Flag[] = []
   if (p.bid <= 0 || p.ask <= 0) flags.push('no-book')
@@ -166,7 +239,7 @@ export function scoreProduct(p: Product, s: ScoreSettings = DEFAULT_SETTINGS, fa
 
   const coinsPerHour = profit > 0 ? profit * unitsPerHour : 0
   const liquidity = liquidityFactor(throughput, s.liquidity ?? DEFAULT_SETTINGS.liquidity)
-  let score = (coinsPerHour * liquidity * (0.5 + 0.5 * bal)) / (1 + 0.05 * crowd)
+  let score = coinsPerHour * liquidity * (0.5 + 0.5 * bal)
   if (flags.includes('wide')) score *= 0.3
   if (flags.includes('thin-top')) score *= 0.4
   if (flags.includes('pumped')) score *= 0.05
@@ -184,6 +257,8 @@ export function scoreProduct(p: Product, s: ScoreSettings = DEFAULT_SETTINGS, fa
     coinsPerHour,
     balance: bal,
     crowding: crowd,
+    beats: rates,
+    onTop,
     flags,
     score,
     deviation,
@@ -204,22 +279,30 @@ export const DEFAULT_FILTERS: ScreenFilters = {
   hideFlagged: true,
 }
 
-export type SortKey = 'score' | 'coinsPerHour' | 'margin' | 'throughput' | 'name' | 'bid'
+export type SortKey = 'score' | 'coinsPerHour' | 'margin' | 'throughput' | 'name' | 'bid' | 'beaten'
 
 export const SERIOUS: Flag[] = ['no-book', 'negative', 'wide', 'pumped']
 
-/** Scores everything, applies filters, and sorts high to low (A-Z for name). `fair` maps id -> recent median mid. */
+/** Both sides' beats per hour added up, what the screener shows. */
+export const totalBeats = (r: Scored) => r.beats.bid + r.beats.ask
+
+/**
+ * Scores everything, applies filters, and sorts high to low (A-Z for name,
+ * least beaten first for beaten). `fair` maps id -> recent median mid,
+ * `beats` is the live log from useBeatLog.
+ */
 export function screen(
   products: Product[],
   settings: ScoreSettings,
   filters: ScreenFilters,
   sortBy: SortKey = 'score',
   fair: ReadonlyMap<string, number> = new Map(),
+  beats: BeatLog = {},
 ): Scored[] {
   const q = filters.query.trim().toLowerCase()
   const rows = products
     .filter((p) => !q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q))
-    .map((p) => scoreProduct(p, settings, fair.get(p.id)))
+    .map((p) => scoreProduct(p, settings, fair.get(p.id), beatsPerHour(beats[p.id])))
     .filter(
       (r) =>
         r.throughput >= filters.minThroughput &&
@@ -229,5 +312,6 @@ export function screen(
 
   if (sortBy === 'name') return rows.sort((a, b) => a.product.name.localeCompare(b.product.name))
   if (sortBy === 'bid') return rows.sort((a, b) => b.product.bid - a.product.bid)
+  if (sortBy === 'beaten') return rows.sort((a, b) => totalBeats(a) - totalBeats(b))
   return rows.sort((a, b) => b[sortBy] - a[sortBy])
 }

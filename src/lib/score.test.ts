@@ -2,13 +2,17 @@ import {
   DEFAULT_FILTERS,
   DEFAULT_SETTINGS,
   balance,
+  competitionFactor,
   crowding,
+  estimateBeats,
   liquidityFactor,
   scoreProduct,
   screen,
   thinTop,
+  timeOnTop,
 } from './score'
 import { level, product } from '../test/fixtures'
+import { correctedRate } from './undercuts'
 
 describe('crowding', () => {
   it('counts orders near the best price and stops at the first level outside the band', () => {
@@ -41,9 +45,35 @@ describe('scoreProduct', () => {
     // throughput 1000/hr, 10% share -> 100 units/hr, budget is not the limit
     const r = scoreProduct(product())
     expect(r.throughput).toBe(1000)
-    expect(r.unitsPerHour).toBe(100)
-    expect(r.coinsPerHour).toBeCloseTo(r.profit * 100)
+    expect(r.unitsPerHour).toBeCloseTo(100 * r.onTop)
+    expect(r.coinsPerHour).toBeCloseTo(r.profit * r.unitsPerHour)
+    expect(r.beats.measured).toBe(false)
     expect(r.flags).toEqual([])
+  })
+
+  it('uses measured beat rates when it has them', () => {
+    const calm = scoreProduct(product(), DEFAULT_SETTINGS, undefined, { bid: 0, ask: 0 })
+    const contested = scoreProduct(product(), DEFAULT_SETTINGS, undefined, { bid: 60, ask: 60 })
+    expect(calm.beats).toEqual({ bid: 0, ask: 0, measured: true })
+    expect(calm.onTop).toBe(1)
+    expect(contested.onTop).toBeCloseTo(timeOnTop(60))
+    expect(contested.score).toBeLessThan(calm.score / 2)
+  })
+
+  it('checking less often makes contested items worse', () => {
+    const beats = { bid: 60, ask: 60 }
+    const active = scoreProduct(product(), { ...DEFAULT_SETTINGS, relistMinutes: 1 }, undefined, beats)
+    const afk = scoreProduct(product(), { ...DEFAULT_SETTINGS, relistMinutes: 15 }, undefined, beats)
+    expect(afk.onTop).toBeLessThan(active.onTop)
+    expect(afk.score).toBeLessThan(active.score)
+  })
+
+  it("being beaten doesn't matter when your budget, not the flow, is the limit", () => {
+    // 1000/h flow, 10% share, but only budget for 5 units an hour
+    const s = { ...DEFAULT_SETTINGS, budget: 500 }
+    const calm = scoreProduct(product(), s, undefined, { bid: 0, ask: 0 })
+    const contested = scoreProduct(product(), s, undefined, { bid: 30, ask: 30 })
+    expect(contested.unitsPerHour).toBe(calm.unitsPerHour)
   })
 
   it('lets a small budget cap units/hr', () => {
@@ -83,6 +113,28 @@ describe('scoreProduct', () => {
   })
 })
 
+describe('getting beaten', () => {
+  it('time on top falls as beats get more frequent', () => {
+    expect(timeOnTop(0)).toBe(1)
+    // beaten 12 times an hour, noticed 2.5 minutes later on average: on top 2/3 of the time
+    expect(timeOnTop(12, 5)).toBeCloseTo(2 / 3)
+    expect(timeOnTop(12, 1)).toBeGreaterThan(timeOnTop(12, 5))
+  })
+
+  it('a flip runs at the harmonic mean of both sides', () => {
+    expect(competitionFactor({ bid: 0, ask: 0 })).toBe(1)
+    const one = timeOnTop(24)
+    expect(competitionFactor({ bid: 24, ask: 0 })).toBeCloseTo(2 / (1 / one + 1))
+    // one badly contested side drags the whole flip down
+    expect(competitionFactor({ bid: 120, ask: 0 })).toBeLessThan(0.5)
+  })
+
+  it('estimates more beats for a more crowded top of book', () => {
+    expect(estimateBeats(0)).toBeGreaterThanOrEqual(0)
+    expect(estimateBeats(30)).toBeGreaterThan(estimateBeats(3))
+  })
+})
+
 describe('screen', () => {
   const items = [
     product({ id: 'A', name: 'Apple', bid: 100, ask: 130 }),
@@ -93,6 +145,13 @@ describe('screen', () => {
   it('sorts by score and hides broken books by default', () => {
     const rows = screen(items, DEFAULT_SETTINGS, DEFAULT_FILTERS)
     expect(rows.map((r) => r.product.id)).toEqual(['A', 'B'])
+  })
+
+  it('applies live beat rates and can sort least beaten first', () => {
+    const watched = { A: { bidBeats: 30, askBeats: 30, seconds: 3600 }, B: { bidBeats: 0, askBeats: 0, seconds: 3600 } }
+    const rows = screen(items, DEFAULT_SETTINGS, DEFAULT_FILTERS, 'beaten', new Map(), watched)
+    expect(rows.map((r) => r.product.id)).toEqual(['B', 'A'])
+    expect(rows[1].beats).toEqual({ bid: correctedRate(30, 3600), ask: correctedRate(30, 3600), measured: true })
   })
 
   it('can show flagged rows', () => {

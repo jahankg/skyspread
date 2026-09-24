@@ -68,7 +68,7 @@ select {
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(400px, 440px) 1fr 300px;
+  grid-template-columns: minmax(460px, 500px) 1fr 300px;
   gap: 1px;
   background: var(--border);
   min-height: 0;
@@ -409,7 +409,7 @@ select {
   padding: 4px 6px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .settings-bar {
     display: none;
   }
@@ -1134,7 +1134,7 @@ select {
 }
 
 .workspace.quant-layout {
-  grid-template-columns: minmax(400px, 440px) 1fr;
+  grid-template-columns: minmax(460px, 500px) 1fr;
 }
 
 .quant-center {
@@ -1355,7 +1355,7 @@ code {
  * and poll countdown, then the brand name and status text (the dot stays,
  * with the text as its tooltip), then the settings entirely.
  */
-@media (max-width: 1560px) {
+@media (max-width: 1710px) {
   .settings-bar {
     gap: 10px;
     padding-left: 10px;
@@ -1365,14 +1365,14 @@ code {
   }
 }
 
-@media (max-width: 1360px) {
+@media (max-width: 1410px) {
   .next-poll,
   .skyclock {
     display: none;
   }
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1170px) {
   .brand-name,
   .live-text {
     display: none;

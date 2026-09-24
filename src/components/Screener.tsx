@@ -4,10 +4,12 @@ import {
   DEFAULT_FILTERS,
   FLAG_LABELS,
   screen,
+  totalBeats,
   type ScoreSettings,
   type ScreenFilters,
   type SortKey,
 } from '../lib/score'
+import type { BeatLog } from '../lib/undercuts'
 import type { Product } from '../lib/types'
 
 /** Rendering all ~2k rows makes typing in the search box laggy, and nobody scrolls that far. */
@@ -18,6 +20,8 @@ interface Props {
   settings: ScoreSettings
   /** recent median mid per item, for the pump guard */
   fair?: ReadonlyMap<string, number>
+  /** live beat log, see useBeatLog */
+  beats?: BeatLog
   selectedId: string | null
   onSelect: (id: string) => void
   watchlist: string[]
@@ -28,11 +32,21 @@ const COLUMNS: { key: SortKey; label: string; title: string }[] = [
   { key: 'name', label: 'Item', title: 'Item name' },
   { key: 'margin', label: 'Margin', title: 'Profit per flip after tax, as % of buy price' },
   { key: 'throughput', label: 'Vol/h', title: 'Units per hour on the slower side of the book' },
-  { key: 'coinsPerHour', label: 'Coins/h', title: 'Expected profit per hour at your volume share and budget' },
+  {
+    key: 'beaten',
+    label: 'Beaten/h',
+    title:
+      'How often per hour someone outbids the best buy order or undercuts the best sell offer, both sides added. ~ means estimated from the order book; it becomes a measured rate after watching the item for 10 minutes. Sorts least beaten first.',
+  },
+  {
+    key: 'coinsPerHour',
+    label: 'Coins/h',
+    title: 'Expected profit per hour at your volume share and budget, after time lost to being beaten',
+  },
   { key: 'score', label: 'Score', title: 'Coins/h adjusted for balance, competition and manipulation risk' },
 ]
 
-export function Screener({ products, settings, fair, selectedId, onSelect, watchlist, onToggleWatch }: Props) {
+export function Screener({ products, settings, fair, beats, selectedId, onSelect, watchlist, onToggleWatch }: Props) {
   const [filters, setFilters] = useState<ScreenFilters>(DEFAULT_FILTERS)
   const [sortBy, setSortBy] = useState<SortKey>('score')
   const [tab, setTab] = useState<'all' | 'watch'>('all')
@@ -40,8 +54,8 @@ export function Screener({ products, settings, fair, selectedId, onSelect, watch
   const rows = useMemo(() => {
     const pool = tab === 'watch' ? products.filter((p) => watchlist.includes(p.id)) : products
     const f = tab === 'watch' ? { ...filters, hideFlagged: false, minThroughput: 0, maxPrice: Infinity } : filters
-    return screen(pool, settings, f, sortBy, fair)
-  }, [products, settings, filters, sortBy, tab, watchlist, fair])
+    return screen(pool, settings, f, sortBy, fair, beats)
+  }, [products, settings, filters, sortBy, tab, watchlist, fair, beats])
 
   const topScore = rows.reduce((m, r) => Math.max(m, r.score), 0)
   const set = <K extends keyof ScreenFilters>(k: K, v: ScreenFilters[K]) => setFilters((f) => ({ ...f, [k]: v }))
@@ -156,6 +170,13 @@ export function Screener({ products, settings, fair, selectedId, onSelect, watch
                   </td>
                   <td className={`num ${r.margin > 0 ? 'up' : 'down'}`}>{pct(r.margin, 1)}</td>
                   <td className="num">{compact(r.throughput, 1)}</td>
+                  <td
+                    className={`num ${r.beats.measured ? '' : 'muted'}`}
+                    title={`Outbid ${r.beats.bid.toFixed(1)}/h, undercut ${r.beats.ask.toFixed(1)}/h, ${r.beats.measured ? 'measured' : 'estimated from the order book'}. Your orders stay on top about ${pct(r.onTop, 0)} of the time.`}
+                  >
+                    {r.beats.measured ? '' : '~'}
+                    {compact(totalBeats(r), 1)}
+                  </td>
                   <td className="num">{compact(r.coinsPerHour, 1)}</td>
                   <td>
                     <div className="score-bar" title={compact(r.score, 1)}>
