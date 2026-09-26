@@ -22,7 +22,8 @@
     "collect": "tsx collector/run.ts collect",
     "compact": "tsx collector/run.ts compact",
     "watch-bazaar": "tsx scripts/watchBazaar.ts",
-    "beat-study": "tsx scripts/beatStudy.ts"
+    "beat-study": "tsx scripts/beatStudy.ts",
+    "resting-orders": "tsx scripts/restingOrders.ts"
   },
   "dependencies": {
     "lightweight-charts": "^5.4.0",

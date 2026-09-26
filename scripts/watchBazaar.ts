@@ -1,11 +1,15 @@
+/** How many price levels per side to keep, enough to see who's ahead of a resting order. */
+const LEVELS = 8
+
 /**
  * Records live bazaar snapshots for a while so undercut behaviour can be
  * studied offline (see scripts/beatStudy.ts).
  *
  *   npm run watch-bazaar -- 20        # 20 minutes into .data/watch-<time>.json
  *
- * Each snapshot keeps only what the study needs: best prices, how many
- * orders sit at and near the top, total orders, and weekly insta volume.
+ * Each snapshot keeps only what the studies need: best prices, the top few
+ * price levels, how many orders sit at and near the top, total orders, and
+ * weekly insta volume.
  * The file is rewritten after every snapshot, so stopping early still
  * leaves usable data.
  */
@@ -29,6 +33,9 @@ export interface WatchedItem {
   askOrders: number
   instaSellsWeek: number
   instaBuysWeek: number
+  /** top price levels as [price, units], for replaying a resting order */
+  bidLevels?: [number, number][]
+  askLevels?: [number, number][]
 }
 
 export interface WatchFile {
@@ -48,6 +55,8 @@ export function compact(p: Product): WatchedItem {
     askOrders: p.askOrderCount,
     instaSellsWeek: p.instaSellsWeek,
     instaBuysWeek: p.instaBuysWeek,
+    bidLevels: p.bids.slice(0, LEVELS).map((l) => [l.pricePerUnit, l.amount]),
+    askLevels: p.asks.slice(0, LEVELS).map((l) => [l.pricePerUnit, l.amount]),
   }
 }
 
