@@ -24,7 +24,7 @@ test('ignores the same snapshot arriving twice', () => {
 test('saves the log and restores it faded by the time away', () => {
   const { rerender } = renderHook(({ s }) => useBeatLog(s), { initialProps: { s: snap(0, 100) } })
   rerender({ s: snap(20, 100.1) })
-  const raw = localStorage.getItem('skyspread:beats:v1')
+  const raw = localStorage.getItem('skyspread:beats:v2')
   expect(raw).not.toBeNull()
   const savedAt = JSON.parse(raw!).savedAt
   const back = restore(raw, savedAt + BEAT_MEMORY_S * 1000)

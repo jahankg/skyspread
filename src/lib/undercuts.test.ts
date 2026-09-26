@@ -1,4 +1,12 @@
-import { BEAT_MEMORY_S, beaten, beatsPerHour, correctedRate, recordSnapshot, type BeatLog } from './undercuts'
+import {
+  BEAT_MEMORY_S,
+  beaten,
+  beatsPerHour,
+  correctedRate,
+  recordSnapshot,
+  unitsAhead,
+  type BeatLog,
+} from './undercuts'
 
 const snap = (t: number, bid: number, ask: number, id = 'A') => ({
   updatedAt: t * 1000,
@@ -40,14 +48,14 @@ describe('recordSnapshot', () => {
   })
 
   it('skips pairs that are too far apart or out of order', () => {
-    const log = { A: { bidBeats: 1, askBeats: 0, seconds: 100 } }
+    const log = { A: { bidBeats: 1, askBeats: 0, bidUnits: 0, askUnits: 0, seconds: 100 } }
     expect(recordSnapshot(log, snap(0, 10, 12), snap(600, 11, 12))).toBe(log)
     expect(recordSnapshot(log, snap(20, 10, 12), snap(0, 11, 12))).toBe(log)
   })
 
   it('drops items that disappeared from the bazaar', () => {
     const log = recordSnapshot(
-      { A: { bidBeats: 1, askBeats: 0, seconds: 100 } },
+      { A: { bidBeats: 1, askBeats: 0, bidUnits: 0, askUnits: 0, seconds: 100 } },
       snap(0, 1, 2, 'B'),
       snap(20, 1, 2, 'B'),
     )
@@ -58,7 +66,7 @@ describe('recordSnapshot', () => {
 
 describe('beatsPerHour', () => {
   it('turns counts into an hourly rate once there is enough data', () => {
-    const r = beatsPerHour({ bidBeats: 5, askBeats: 10, seconds: 1800 })!
+    const r = beatsPerHour({ bidBeats: 5, askBeats: 10, bidUnits: 0, askUnits: 0, seconds: 1800 })!
     // a few beats in 90 snapshots: the correction barely matters
     expect(r.bid).toBeGreaterThan(10)
     expect(r.bid).toBeLessThan(11)
@@ -67,7 +75,7 @@ describe('beatsPerHour', () => {
   })
 
   it('is null for items we have barely watched', () => {
-    expect(beatsPerHour({ bidBeats: 5, askBeats: 10, seconds: 60 })).toBeNull()
+    expect(beatsPerHour({ bidBeats: 5, askBeats: 10, bidUnits: 0, askUnits: 0, seconds: 60 })).toBeNull()
     expect(beatsPerHour(undefined)).toBeNull()
   })
 })
@@ -86,4 +94,34 @@ describe('correctedRate', () => {
   it('stays finite when every snapshot had a beat', () => {
     expect(Number.isFinite(correctedRate(180, 3600))).toBe(true)
   })
+})
+
+describe('unitsAhead', () => {
+  const lv = (pricePerUnit: number, amount: number) => ({ pricePerUnit, amount, orders: 1 })
+
+  it('adds up bid levels above the old best', () => {
+    expect(unitsAhead([lv(10.3, 2), lv(10.2, 3), lv(10, 50)], 10, 'bid')).toBe(5)
+  })
+
+  it('adds up ask levels below the old best', () => {
+    expect(unitsAhead([lv(11.8, 1), lv(12, 9)], 12, 'ask')).toBe(1)
+  })
+
+  it('is 0 without levels', () => {
+    expect(unitsAhead(undefined, 10, 'bid')).toBe(0)
+  })
+})
+
+test('beatsPerHour reports jumped-ahead units per hour', () => {
+  // 3 beats of 4 units each over an hour
+  const r = beatsPerHour({ bidBeats: 3, askBeats: 0, bidUnits: 12, askUnits: 0, seconds: 3600 })!
+  expect(r.bidJump).toBeCloseTo(4 * r.bid)
+  expect(r.askJump).toBe(0)
+})
+
+test('an entry from an older format without units is read as zeros, not NaN', () => {
+  const old = { A: { bidBeats: 2, askBeats: 1, seconds: 600 } } as unknown as BeatLog
+  const log = recordSnapshot(old, snap(0, 10, 12), snap(20, 10, 12))
+  expect(log.A.bidUnits).toBe(0)
+  expect(Number.isFinite(log.A.bidBeats)).toBe(true)
 })

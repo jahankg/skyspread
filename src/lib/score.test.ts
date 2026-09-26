@@ -1,11 +1,12 @@
 import {
   DEFAULT_FILTERS,
-  DEFAULT_SETTINGS,
+  DEFAULT_SETTINGS as NEVER_RELIST,
   balance,
   competitionFactor,
   crowding,
   estimateBeats,
   liquidityFactor,
+  netFillRate,
   scoreProduct,
   screen,
   thinTop,
@@ -13,6 +14,9 @@ import {
 } from './score'
 import { level, product } from '../test/fixtures'
 import { correctedRate } from './undercuts'
+
+// most of these tests are about the relisting model; never relisting has its own block below
+const DEFAULT_SETTINGS = { ...NEVER_RELIST, relistMinutes: 5 }
 
 describe('crowding', () => {
   it('counts orders near the best price and stops at the first level outside the band', () => {
@@ -43,7 +47,7 @@ describe('balance', () => {
 describe('scoreProduct', () => {
   it('computes coins/hr from profit and capturable volume', () => {
     // throughput 1000/hr, 10% share -> 100 units/hr, budget is not the limit
-    const r = scoreProduct(product())
+    const r = scoreProduct(product(), DEFAULT_SETTINGS)
     expect(r.throughput).toBe(1000)
     expect(r.unitsPerHour).toBeCloseTo(100 * r.onTop)
     expect(r.coinsPerHour).toBeCloseTo(r.profit * r.unitsPerHour)
@@ -54,7 +58,7 @@ describe('scoreProduct', () => {
   it('uses measured beat rates when it has them', () => {
     const calm = scoreProduct(product(), DEFAULT_SETTINGS, undefined, { bid: 0, ask: 0 })
     const contested = scoreProduct(product(), DEFAULT_SETTINGS, undefined, { bid: 60, ask: 60 })
-    expect(calm.beats).toEqual({ bid: 0, ask: 0, measured: true })
+    expect(calm.beats).toMatchObject({ bid: 0, ask: 0, measured: true })
     expect(calm.onTop).toBe(1)
     expect(contested.onTop).toBeCloseTo(timeOnTop(60))
     expect(contested.score).toBeLessThan(calm.score / 2)
@@ -82,33 +86,33 @@ describe('scoreProduct', () => {
   })
 
   it('flags an empty book and scores it 0', () => {
-    const r = scoreProduct(product({ bid: 0, bids: [] }))
+    const r = scoreProduct(product({ bid: 0, bids: [] }), DEFAULT_SETTINGS)
     expect(r.flags).toContain('no-book')
     expect(r.score).toBe(0)
   })
 
   it('flags a spread that does not cover tax', () => {
-    const r = scoreProduct(product({ bid: 100, ask: 100.5 }))
+    const r = scoreProduct(product({ bid: 100, ask: 100.5 }), DEFAULT_SETTINGS)
     expect(r.flags).toContain('negative')
     expect(r.score).toBe(0)
   })
 
   it('flags thin and lopsided markets', () => {
-    const r = scoreProduct(product({ instaBuysWeek: 100, instaSellsWeek: 10_000 }))
+    const r = scoreProduct(product({ instaBuysWeek: 100, instaSellsWeek: 10_000 }), DEFAULT_SETTINGS)
     expect(r.flags).toEqual(expect.arrayContaining(['thin', 'lopsided']))
   })
 
   it('cuts the score hard for suspicious margins', () => {
-    const normal = scoreProduct(product({ bid: 100, ask: 140 }))
-    const wide = scoreProduct(product({ bid: 100, ask: 400 }))
+    const normal = scoreProduct(product({ bid: 100, ask: 140 }), DEFAULT_SETTINGS)
+    const wide = scoreProduct(product({ bid: 100, ask: 400 }), DEFAULT_SETTINGS)
     expect(wide.flags).toContain('wide')
     // 400 has way more profit per item but should not win by the same factor
     expect(wide.score / normal.score).toBeLessThan(wide.profit / normal.profit)
   })
 
   it('ranks a crowded book below an otherwise identical quiet one', () => {
-    const quiet = scoreProduct(product())
-    const crowded = scoreProduct(product({ bids: [level(100, 10, 40)], asks: [level(120, 10, 40)] }))
+    const quiet = scoreProduct(product(), DEFAULT_SETTINGS)
+    const crowded = scoreProduct(product({ bids: [level(100, 10, 40)], asks: [level(120, 10, 40)] }), DEFAULT_SETTINGS)
     expect(crowded.score).toBeLessThan(quiet.score)
   })
 })
@@ -148,10 +152,13 @@ describe('screen', () => {
   })
 
   it('applies live beat rates and can sort least beaten first', () => {
-    const watched = { A: { bidBeats: 30, askBeats: 30, seconds: 3600 }, B: { bidBeats: 0, askBeats: 0, seconds: 3600 } }
+    const watched = {
+      A: { bidBeats: 30, askBeats: 30, bidUnits: 0, askUnits: 0, seconds: 3600 },
+      B: { bidBeats: 0, askBeats: 0, bidUnits: 0, askUnits: 0, seconds: 3600 },
+    }
     const rows = screen(items, DEFAULT_SETTINGS, DEFAULT_FILTERS, 'beaten', new Map(), watched)
     expect(rows.map((r) => r.product.id)).toEqual(['B', 'A'])
-    expect(rows[1].beats).toEqual({ bid: correctedRate(30, 3600), ask: correctedRate(30, 3600), measured: true })
+    expect(rows[1].beats).toMatchObject({ bid: correctedRate(30, 3600), ask: correctedRate(30, 3600), measured: true })
   })
 
   it('can show flagged rows', () => {
@@ -215,7 +222,7 @@ describe('pump guard', () => {
   const p = product({ bid: 100, ask: 120 }) // mid 110
 
   it('has no opinion without history', () => {
-    expect(scoreProduct(p).deviation).toBeNull()
+    expect(scoreProduct(p, DEFAULT_SETTINGS).deviation).toBeNull()
   })
 
   it('flags a mid far above its recent median and buries the score', () => {
@@ -251,8 +258,8 @@ describe('pump guard', () => {
 
   it('scores a thin-top book lower', () => {
     const fake = product({ bids: [level(100, 1), level(90, 50), level(89.9, 50)] })
-    expect(scoreProduct(fake).flags).toContain('thin-top')
-    expect(scoreProduct(fake).score).toBeLessThan(scoreProduct(product()).score)
+    expect(scoreProduct(fake, DEFAULT_SETTINGS).flags).toContain('thin-top')
+    expect(scoreProduct(fake, DEFAULT_SETTINGS).score).toBeLessThan(scoreProduct(product(), DEFAULT_SETTINGS).score)
   })
 })
 
@@ -278,5 +285,52 @@ describe('liquidityFactor', () => {
     expect(scoreProduct(liquid, { ...settings, liquidity: 1500 }).score).toBeGreaterThan(
       scoreProduct(thin, { ...settings, liquidity: 1500 }).score,
     )
+  })
+})
+
+describe('never relisting', () => {
+  // 1000/h trade on each side
+  const busy = product({ instaBuysWeek: 1000 * 168, instaSellsWeek: 1000 * 168 })
+
+  it('net fill is the flow minus what competitors put ahead of you', () => {
+    expect(netFillRate(1000, 300)).toBe(700)
+    expect(netFillRate(20, 22)).toBe(0)
+  })
+
+  it('fills at the rate left over after competitors, buying then selling', () => {
+    const r = scoreProduct(busy, { ...NEVER_RELIST, budget: 1e12 }, undefined, {
+      bid: 10,
+      ask: 10,
+      bidJump: 500,
+      askJump: 0,
+    })
+    expect(r.netFill).toEqual({ bid: 500, ask: 1000 })
+    // a 500/h buy phase then a 1000/h sell phase: 333 units an hour through the whole flip
+    expect(r.unitsPerHour).toBeCloseTo(1000 / 3)
+    expect(r.flags).not.toContain('buried')
+  })
+
+  it('flags an item where competitors outpace the trades as buried and scores it 0', () => {
+    const r = scoreProduct(busy, NEVER_RELIST, undefined, { bid: 50, ask: 1, bidJump: 2000, askJump: 1 })
+    expect(r.flags).toContain('buried')
+    expect(r.score).toBe(0)
+  })
+
+  it('ignores how often you are beaten when the beats are tiny', () => {
+    // beaten constantly, but by 1-unit orders: barely slows you down
+    const r = scoreProduct(busy, { ...NEVER_RELIST, budget: 1e12 }, undefined, {
+      bid: 100,
+      ask: 100,
+      bidJump: 100,
+      askJump: 100,
+    })
+    expect(r.onTop).toBeCloseTo(0.9)
+  })
+
+  it('guesses the jump from typical order sizes before an item is measured', () => {
+    const r = scoreProduct(busy, NEVER_RELIST)
+    expect(r.beats.measured).toBe(false)
+    expect(r.beats.bidJump).toBeGreaterThanOrEqual(0)
+    expect(r.netFill).not.toBeNull()
   })
 })

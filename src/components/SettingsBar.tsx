@@ -74,7 +74,7 @@ export function SettingsBar({ settings, onChange }: Props) {
       </label>
       <label
         className="inline-field"
-        title="How often you check your orders and relist when someone beats your price. The less often, the more the screener avoids items where people keep beating you."
+        title="How often you relist when someone beats your price. Never: you place each order once and wait, so the screener looks for items where competitors don't bury you. Otherwise, the less often you check, the more it avoids items where people keep beating you."
       >
         <span className="field-label">Check every</span>
         <select
