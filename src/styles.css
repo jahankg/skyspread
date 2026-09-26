@@ -634,6 +634,16 @@ select {
   text-align: right;
 }
 
+.buyout input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent, #2962ff);
+}
+
+.buyout .field > span b {
+  color: var(--text);
+  font-weight: 500;
+}
+
 .calc-warn {
   margin: 0;
   font-size: 12px;

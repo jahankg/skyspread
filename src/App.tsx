@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { AboutMenu } from './components/AboutMenu'
 import { AlertsMenu, Toasts } from './components/Alerts'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { BuyoutCalculator } from './components/BuyoutCalculator'
 import { FlipCalculator } from './components/FlipCalculator'
 import { Header } from './components/Header'
 import { Backtest } from './components/Backtest'
@@ -45,6 +46,7 @@ export default function App() {
   const settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...storedSettings }), [storedSettings])
   const [watchlist, setWatchlist] = useLocalStorage<string[]>('skyspread:watchlist', [])
   const [view, setView] = useLocalStorage<View>('skyspread:view', 'terminal')
+  const [calc, setCalc] = useLocalStorage<'flip' | 'buyout'>('skyspread:calc', 'flip')
   const journal = useJournal()
 
   const products = data?.products ?? []
@@ -186,20 +188,42 @@ export default function App() {
             )}
             {selected && (
               <>
-                <div className="panel-title">Flip calculator</div>
-                <FlipCalculator
-                  row={selected}
-                  settings={settings}
-                  onLog={({ qty, buyPrice }) =>
-                    journal.add({
-                      itemId: selected.product.id,
-                      itemName: selected.product.name,
-                      qty,
-                      buyPrice,
-                      tax: settings.tax,
-                    })
-                  }
-                />
+                <div className="panel-title">
+                  <div className="btn-group" role="group" aria-label="Calculator">
+                    <button className={`btn ${calc === 'flip' ? 'active' : ''}`} onClick={() => setCalc('flip')}>
+                      Flip
+                    </button>
+                    <button
+                      className={`btn ${calc === 'buyout' ? 'active' : ''}`}
+                      onClick={() => setCalc('buyout')}
+                      title="Buy up the cheap sell offers and relist higher"
+                    >
+                      Buyout
+                    </button>
+                  </div>
+                </div>
+                {calc === 'buyout' ? (
+                  <BuyoutCalculator
+                    key={selected.product.id}
+                    row={selected}
+                    settings={settings}
+                    fair={fair.get(selected.product.id)}
+                  />
+                ) : (
+                  <FlipCalculator
+                    row={selected}
+                    settings={settings}
+                    onLog={({ qty, buyPrice }) =>
+                      journal.add({
+                        itemId: selected.product.id,
+                        itemName: selected.product.name,
+                        qty,
+                        buyPrice,
+                        tax: settings.tax,
+                      })
+                    }
+                  />
+                )}
               </>
             )}
           </aside>
