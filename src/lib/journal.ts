@@ -217,7 +217,10 @@ function isFlip(x: unknown): x is Flip {
     (f.sellPrice === null || typeof f.sellPrice === 'number') &&
     typeof f.tax === 'number' &&
     (f.phase === 'buying' || f.phase === 'selling' || f.phase === 'closed') &&
-    typeof f.openedAt === 'number'
+    typeof f.openedAt === 'number' &&
+    (f.boughtAt === null || typeof f.boughtAt === 'number') &&
+    // the summary and equity curve read closedAt off every closed flip
+    (f.phase === 'closed' ? typeof f.closedAt === 'number' : f.closedAt === null)
   )
 }
 

@@ -180,6 +180,11 @@ describe('parseJournal / mergeJournals', () => {
     expect(() => parseJournal(input)).toThrow(msg)
   })
 
+  it('rejects a closed flip without a close time', () => {
+    const { closedAt: _, ...broken } = closeFlip(flip(), 110)
+    expect(() => parseJournal(JSON.stringify([broken]))).toThrow(/Flip #1/)
+  })
+
   it('merges by id with the import winning', () => {
     const merged = mergeJournals([flip({ id: 'a', qty: 1 }), flip({ id: 'b' })], [flip({ id: 'a', qty: 99 })])
     expect(merged).toHaveLength(2)
