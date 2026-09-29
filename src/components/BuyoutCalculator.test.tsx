@@ -17,7 +17,7 @@ const item = product({
 const settings = { ...DEFAULT_SETTINGS, budget: 1013 }
 
 function setup(fair?: number) {
-  const row = scoreProduct(item, settings, undefined, { bid: 0, ask: 0, bidJump: 0, askJump: 0 })
+  const row = scoreProduct(item, settings, undefined, { bid: 0, ask: 0 })
   render(<BuyoutCalculator row={row} settings={settings} fair={fair} />)
 }
 

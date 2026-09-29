@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { BEAT_MEMORY_S, recordSnapshot, type BeatLog } from '../lib/undercuts'
 import type { BazaarSnapshot } from '../lib/types'
 
-// v2 added jumped-ahead units; v1 logs are dropped rather than read with them missing
 const KEY = 'skyspread:beats:v2'
 const SAVE_EVERY_MS = 60_000
 
@@ -26,8 +25,6 @@ export function restore(raw: string | null, now: number): BeatLog {
       out[id] = {
         bidBeats: s.bidBeats * decay,
         askBeats: s.askBeats * decay,
-        bidUnits: s.bidUnits * decay,
-        askUnits: s.askUnits * decay,
         seconds: s.seconds * decay,
       }
     return out

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { buyThrough, dumpValue, hoursToSell, levelsWithin, relistProfit, suggestedRelist } from '../lib/buyout'
 import { compact, duration, parseCoins, pct, price } from '../lib/format'
-import type { ScoreSettings, Scored } from '../lib/score'
+import { behindMinutes, timeOnTop, type ScoreSettings, type Scored } from '../lib/score'
 
 interface Props {
   row: Scored
@@ -39,7 +39,9 @@ export function BuyoutCalculator({ row, settings, fair }: Props) {
   const out = relistProfit(plan, relistAt, settings.tax)
   const demand = p.instaBuysWeek / 168
   const sellHours = hoursToSell(plan.units, demand)
-  const contestedHours = hoursToSell(plan.units, demand, row.beats.askJump)
+  // other sellers undercut you; you only sell while you're the lowest offer
+  const askOnTop = timeOnTop(row.beats.ask, behindMinutes(settings.relistMinutes))
+  const contestedHours = hoursToSell(plan.units, demand * askOnTop)
   const dump = dumpValue(p.bids, plan.units, settings.tax)
   const visible = asks.reduce((a, l) => a + l.amount, 0)
   const hidden = Math.max(0, p.askDepth - visible)
@@ -53,8 +55,6 @@ export function BuyoutCalculator({ row, settings, fair }: Props) {
     )
   if (sellHours !== null && sellHours > 24)
     warnings.push(`That's ${duration(sellHours)} of insta-buys at today's demand, and demand drops as the price rises.`)
-  if (contestedHours === null && demand > 0)
-    warnings.push('Other sellers list more units per hour than people buy, so they would undercut you before you sell.')
   if (overFair !== null && overFair > PUMP_WARN)
     warnings.push(`Relisting ${pct(overFair, 0)} above the 24h median. Buyers who check history will wait it out.`)
   if (out.profit <= 0) warnings.push('Relisting at this price loses money after tax.')
@@ -118,7 +118,7 @@ export function BuyoutCalculator({ row, settings, fair }: Props) {
         <dt title="Same, after other sellers list under you at the rate they've been undercutting">
           With undercutters
         </dt>
-        <dd className="num">{contestedHours === null ? 'never' : duration(contestedHours)}</dd>
+        <dd className="num">{contestedHours === null ? 'no demand' : duration(contestedHours)}</dd>
         <dt title="Insta-selling everything into the current buy orders, after tax">If it fails</dt>
         <dd className={`num ${dump.value - plan.cost >= 0 ? 'up' : 'down'}`} data-testid="buyout-dump">
           {compact(dump.value - plan.cost)}

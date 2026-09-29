@@ -76,7 +76,7 @@ test('empty watchlist has a hint', () => {
 })
 
 test('shows how often each item gets beaten, measured or estimated', () => {
-  setup({ beats: { APPLE: { bidBeats: 6, askBeats: 12, bidUnits: 0, askUnits: 0, seconds: 3600 } } })
+  setup({ beats: { APPLE: { bidBeats: 6, askBeats: 12, seconds: 3600 } } })
   const apple = screen.getByText('Apple').closest('tr')!
   const banana = screen.getByText('Banana').closest('tr')!
   // measured: 6 + 12 per hour, nudged up slightly for beats a snapshot can hide
@@ -88,8 +88,8 @@ test('shows how often each item gets beaten, measured or estimated', () => {
 test('beaten sorts least beaten first', () => {
   setup({
     beats: {
-      APPLE: { bidBeats: 30, askBeats: 30, bidUnits: 0, askUnits: 0, seconds: 3600 },
-      BANANA: { bidBeats: 0, askBeats: 0, bidUnits: 0, askUnits: 0, seconds: 3600 },
+      APPLE: { bidBeats: 30, askBeats: 30, seconds: 3600 },
+      BANANA: { bidBeats: 0, askBeats: 0, seconds: 3600 },
     },
   })
   fireEvent.click(screen.getByText('Beaten/h'))

@@ -6,11 +6,12 @@ import {
   crowding,
   estimateBeats,
   liquidityFactor,
-  netFillRate,
   scoreProduct,
   screen,
   thinTop,
   timeOnTop,
+  behindMinutes,
+  NEVER_RELIST_BEHIND_MIN,
 } from './score'
 import { level, product } from '../test/fixtures'
 import { correctedRate } from './undercuts'
@@ -121,13 +122,13 @@ describe('getting beaten', () => {
   it('time on top falls as beats get more frequent', () => {
     expect(timeOnTop(0)).toBe(1)
     // beaten 12 times an hour, noticed 2.5 minutes later on average: on top 2/3 of the time
-    expect(timeOnTop(12, 5)).toBeCloseTo(2 / 3)
-    expect(timeOnTop(12, 1)).toBeGreaterThan(timeOnTop(12, 5))
+    expect(timeOnTop(12, behindMinutes(5))).toBeCloseTo(2 / 3)
+    expect(timeOnTop(12, behindMinutes(1))).toBeGreaterThan(timeOnTop(12, behindMinutes(5)))
   })
 
   it('a flip runs at the harmonic mean of both sides', () => {
     expect(competitionFactor({ bid: 0, ask: 0 })).toBe(1)
-    const one = timeOnTop(24)
+    const one = timeOnTop(24, behindMinutes(5))
     expect(competitionFactor({ bid: 24, ask: 0 })).toBeCloseTo(2 / (1 / one + 1))
     // one badly contested side drags the whole flip down
     expect(competitionFactor({ bid: 120, ask: 0 })).toBeLessThan(0.5)
@@ -153,8 +154,8 @@ describe('screen', () => {
 
   it('applies live beat rates and can sort least beaten first', () => {
     const watched = {
-      A: { bidBeats: 30, askBeats: 30, bidUnits: 0, askUnits: 0, seconds: 3600 },
-      B: { bidBeats: 0, askBeats: 0, bidUnits: 0, askUnits: 0, seconds: 3600 },
+      A: { bidBeats: 30, askBeats: 30, seconds: 3600 },
+      B: { bidBeats: 0, askBeats: 0, seconds: 3600 },
     }
     const rows = screen(items, DEFAULT_SETTINGS, DEFAULT_FILTERS, 'beaten', new Map(), watched)
     expect(rows.map((r) => r.product.id)).toEqual(['B', 'A'])
@@ -289,48 +290,19 @@ describe('liquidityFactor', () => {
 })
 
 describe('never relisting', () => {
-  // 1000/h trade on each side
-  const busy = product({ instaBuysWeek: 1000 * 168, instaSellsWeek: 1000 * 168 })
-
-  it('net fill is the flow minus what competitors put ahead of you', () => {
-    expect(netFillRate(1000, 300)).toBe(700)
-    expect(netFillRate(20, 22)).toBe(0)
+  it('a never-relisted order spends the measured 1.1 minutes behind per beat', () => {
+    expect(behindMinutes(0)).toBe(NEVER_RELIST_BEHIND_MIN)
+    expect(behindMinutes(5)).toBe(2.5)
+    // beaten 60 times an hour, 1.1 minutes behind each time: on top ~48% of the time
+    expect(timeOnTop(60, behindMinutes(0))).toBeCloseTo(1 / (1 + 1.1))
   })
 
-  it('fills at the rate left over after competitors, buying then selling', () => {
-    const r = scoreProduct(busy, { ...NEVER_RELIST, budget: 1e12 }, undefined, {
-      bid: 10,
-      ask: 10,
-      bidJump: 500,
-      askJump: 0,
-    })
-    expect(r.netFill).toEqual({ bid: 500, ask: 1000 })
-    // a 500/h buy phase then a 1000/h sell phase: 333 units an hour through the whole flip
-    expect(r.unitsPerHour).toBeCloseTo(1000 / 3)
-    expect(r.flags).not.toContain('buried')
-  })
-
-  it('flags an item where competitors outpace the trades as buried and scores it 0', () => {
-    const r = scoreProduct(busy, NEVER_RELIST, undefined, { bid: 50, ask: 1, bidJump: 2000, askJump: 1 })
-    expect(r.flags).toContain('buried')
-    expect(r.score).toBe(0)
-  })
-
-  it('ignores how often you are beaten when the beats are tiny', () => {
-    // beaten constantly, but by 1-unit orders: barely slows you down
-    const r = scoreProduct(busy, { ...NEVER_RELIST, budget: 1e12 }, undefined, {
-      bid: 100,
-      ask: 100,
-      bidJump: 100,
-      askJump: 100,
-    })
-    expect(r.onTop).toBeCloseTo(0.9)
-  })
-
-  it('guesses the jump from typical order sizes before an item is measured', () => {
-    const r = scoreProduct(busy, NEVER_RELIST)
-    expect(r.beats.measured).toBe(false)
-    expect(r.beats.bidJump).toBeGreaterThanOrEqual(0)
-    expect(r.netFill).not.toBeNull()
+  it('scores like checking every couple of minutes', () => {
+    const beats = { bid: 60, ask: 60 }
+    const never = scoreProduct(product(), NEVER_RELIST, undefined, beats)
+    const every1 = scoreProduct(product(), { ...NEVER_RELIST, relistMinutes: 1 }, undefined, beats)
+    const every5 = scoreProduct(product(), { ...NEVER_RELIST, relistMinutes: 5 }, undefined, beats)
+    expect(never.onTop).toBeLessThan(every1.onTop)
+    expect(never.onTop).toBeGreaterThan(every5.onTop)
   })
 })

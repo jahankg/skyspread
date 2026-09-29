@@ -172,11 +172,7 @@ export function Screener({ products, settings, fair, beats, selectedId, onSelect
                   <td className="num">{compact(r.throughput, 1)}</td>
                   <td
                     className={`num ${r.beats.measured ? '' : 'muted'}`}
-                    title={`Outbid ${r.beats.bid.toFixed(1)}/h, undercut ${r.beats.ask.toFixed(1)}/h, ${r.beats.measured ? 'measured' : 'estimated from the order book'}. ${
-                      r.netFill
-                        ? `Competitors put ${compact(r.beats.bidJump, 1)} / ${compact(r.beats.askJump, 1)} units an hour ahead of you, leaving ${compact(r.netFill.bid, 1)} / ${compact(r.netFill.ask, 1)} an hour for an order you never relist.`
-                        : `Your orders stay on top about ${pct(r.onTop, 0)} of the time.`
-                    }`}
+                    title={`Outbid ${r.beats.bid.toFixed(1)}/h, undercut ${r.beats.ask.toFixed(1)}/h, ${r.beats.measured ? 'measured' : 'estimated from the order book'}. Your orders are the best price about ${pct(r.onTop, 0)} of the time.`}
                   >
                     {r.beats.measured ? '' : '~'}
                     {compact(totalBeats(r), 1)}

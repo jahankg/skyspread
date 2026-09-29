@@ -2,7 +2,7 @@ import { DEFAULT_TAX, hourlyThroughput, marginPct, orderPrices, profitPerItem } 
 import type { OrderLevel, Product } from './types'
 import { beatsPerHour, type BeatLog } from './undercuts'
 
-export type Flag = 'no-book' | 'negative' | 'thin' | 'wide' | 'lopsided' | 'thin-top' | 'pumped' | 'dumped' | 'buried'
+export type Flag = 'no-book' | 'negative' | 'thin' | 'wide' | 'lopsided' | 'thin-top' | 'pumped' | 'dumped'
 
 export const FLAG_LABELS: Record<Flag, string> = {
   'no-book': 'One side of the book is empty',
@@ -13,8 +13,6 @@ export const FLAG_LABELS: Record<Flag, string> = {
   'thin-top': 'Best price is a tiny order far from the rest of the book, often a fake to make the spread look juicy',
   pumped: "Price is well above its 24h median (or you'd be buying above it), likely a pump that will come back down",
   dumped: 'Mid price is far below its 24h median, could rebound or keep falling',
-  buried:
-    "Competitors keep putting more units ahead of the best price than actually trade, so an order you don't relist would sit behind them and never fill",
 }
 
 export interface ScoreSettings {
@@ -31,7 +29,7 @@ export interface ScoreSettings {
   /**
    * How often you check your orders and relist when beaten, in minutes.
    * The longer you leave them, the more being beaten costs you. 0 means you
-   * never relist: place the order once and wait (see netFillRate).
+   * never relist: place the order once and wait (see behindMinutes).
    */
   relistMinutes: number
 }
@@ -75,15 +73,10 @@ export function liquidityFactor(throughput: number, half: number): number {
   return throughput > 0 ? throughput / (throughput + half) : 0
 }
 
-/**
- * Beats per hour on each side, and units per hour that competitors put ahead
- * of the best price. `measured` is false when estimated from the order book.
- */
+/** Beats per hour on each side; `measured` is false when estimated from the order book. */
 export interface BeatRates {
   bid: number
   ask: number
-  bidJump: number
-  askJump: number
   measured: boolean
 }
 
@@ -102,34 +95,30 @@ export function estimateBeats(crowd: number): number {
   return Math.max(0, Math.exp(BEAT_FIT_A) * (crowd + 1) ** BEAT_FIT_B - 1)
 }
 
-/** Typical size of the orders near the top, used as the guess for how much each beat jumps ahead. */
-function typicalOrder(levels: OrderLevel[]): number {
-  const sizes = levels
-    .slice(0, 3)
-    .map((l) => l.amount / Math.max(1, l.orders))
-    .sort((a, b) => a - b)
-  return sizes.length ? sizes[Math.floor(sizes.length / 2)] : 0
-}
+/**
+ * How long an order you never touch spends behind someone after each beat,
+ * before their order fills or gets pulled and you're back in front. Measured
+ * by replaying pretend orders over 40 minutes of live order books
+ * (scripts/restingOrders.ts): front share ≈ 1 / (1 + beats/h × 1.1 min).
+ */
+export const NEVER_RELIST_BEHIND_MIN = 1.1
 
 /**
- * Units per hour that reach an order you place once and never touch again.
- * Trades fill the best price first, so every order that beats you has to
- * fill before you do. Trades eat through the queue in front of you at
- * `flow`; competitors add to it at `jumpAhead`. What's left over reaches
- * you. If they add faster than it trades, you're buried and never fill.
+ * Minutes spent behind per beat. If you relist every R minutes you notice a
+ * beat R/2 minutes later on average; if you never relist, it's however long
+ * the order in front of you takes to clear.
  */
-export function netFillRate(flow: number, jumpAhead: number): number {
-  return Math.max(0, flow - (Number.isFinite(jumpAhead) ? jumpAhead : 0))
+export function behindMinutes(relistMinutes: number): number {
+  return relistMinutes > 0 ? relistMinutes / 2 : NEVER_RELIST_BEHIND_MIN
 }
 
 /**
  * Share of the time your order is the best price. Beats arrive at
- * `beatsPerHour`; after one you wait on average half a relist interval
- * before you notice and fix it. So you're on top for 1/u of every
- * 1/u + R/2 hours.
+ * `beatsPerHour` and each leaves you behind for `behind` minutes, so you're
+ * on top for 1/u of every 1/u + behind hours.
  */
-export function timeOnTop(beatsPerHour: number, relistMinutes = 5): number {
-  return 1 / (1 + (beatsPerHour * relistMinutes) / 60 / 2)
+export function timeOnTop(beatsPerHour: number, behind = behindMinutes(5)): number {
+  return 1 / (1 + (beatsPerHour * behind) / 60)
 }
 
 /**
@@ -138,7 +127,8 @@ export function timeOnTop(beatsPerHour: number, relistMinutes = 5): number {
  * 1 / timeOnTop, so the cycle as a whole runs at the harmonic mean of the two.
  */
 export function competitionFactor(r: Pick<BeatRates, 'bid' | 'ask'>, relistMinutes = 5): number {
-  return 2 / (1 / timeOnTop(r.bid, relistMinutes) + 1 / timeOnTop(r.ask, relistMinutes))
+  const behind = behindMinutes(relistMinutes)
+  return 2 / (1 / timeOnTop(r.bid, behind) + 1 / timeOnTop(r.ask, behind))
 }
 
 export interface Scored {
@@ -154,10 +144,8 @@ export interface Scored {
   balance: number
   crowding: number
   beats: BeatRates
-  /** share of the flow you keep after being beaten, see competitionFactor and netFillRate */
+  /** share of the flow you keep after being beaten, see competitionFactor */
   onTop: number
-  /** units/hour reaching an order you never relist, each side; null when you do relist */
-  netFill: { bid: number; ask: number } | null
   flags: Flag[]
   score: number
   /** mid vs its recent median (0.5 = 50% above), when we have history for it */
@@ -220,9 +208,8 @@ export function balance(instaBuysWeek: number, instaSellsWeek: number): number {
  *
  * The base number is expected coins/hr: profit per item times how many units
  * you can move per hour, or what your budget covers, whichever is smaller.
- * If you relist, units/hour is your share of the flow while your orders
- * aren't beaten (competitionFactor). If you never relist, it's the flow that
- * gets past everyone who jumps ahead of you (netFillRate). `beats` is the
+ * Units/hour is your share of the flow while your orders aren't beaten
+ * (competitionFactor), which depends on how often you relist. `beats` is the
  * measured rate from watching live snapshots; without it the rate is
  * estimated from how crowded the top of the book is. That gets
  * discounted for thin volume (see liquidityFactor) and one-sided volume, and
@@ -238,7 +225,7 @@ export function scoreProduct(
   p: Product,
   s: ScoreSettings = DEFAULT_SETTINGS,
   fair?: number,
-  beats?: { bid: number; ask: number; bidJump?: number; askJump?: number } | null,
+  beats?: { bid: number; ask: number } | null,
 ): Scored {
   const { buyAt, sellAt } = orderPrices(p.bid, p.ask)
   const profit = profitPerItem(p.bid, p.ask, s.tax)
@@ -246,36 +233,11 @@ export function scoreProduct(
   const throughput = hourlyThroughput(p.instaBuysWeek, p.instaSellsWeek)
   const bal = balance(p.instaBuysWeek, p.instaSellsWeek)
   const crowd = crowding(p.bids) + crowding(p.asks)
-  const est = { bid: estimateBeats(crowding(p.bids)), ask: estimateBeats(crowding(p.asks)) }
   const rates: BeatRates = beats
-    ? {
-        bid: beats.bid,
-        ask: beats.ask,
-        bidJump: beats.bidJump ?? beats.bid * typicalOrder(p.bids),
-        askJump: beats.askJump ?? beats.ask * typicalOrder(p.asks),
-        measured: true,
-      }
-    : { ...est, bidJump: est.bid * typicalOrder(p.bids), askJump: est.ask * typicalOrder(p.asks), measured: false }
-
-  // your buy orders fill from insta-sells, your sell offers from insta-buys
-  const flowBid = p.instaSellsWeek / 168
-  const flowAsk = p.instaBuysWeek / 168
-  const relist = s.relistMinutes ?? DEFAULT_SETTINGS.relistMinutes
-  let onTop: number
-  let netFill: { bid: number; ask: number } | null = null
-  let flowUnits: number
-  if (relist > 0) {
-    onTop = competitionFactor(rates, relist)
-    flowUnits = throughput * s.share * onTop
-  } else {
-    // never relisting: a buy phase then a sell phase, each at the rate that
-    // gets past the competitors in front of you
-    netFill = { bid: netFillRate(flowBid, rates.bidJump), ask: netFillRate(flowAsk, rates.askJump) }
-    const cycle = (a: number, b: number) => (a > 0 && b > 0 ? 1 / (1 / a + 1 / b) : 0)
-    flowUnits = cycle(netFill.bid, netFill.ask)
-    const uncontested = cycle(flowBid, flowAsk)
-    onTop = uncontested > 0 ? flowUnits / uncontested : 0
-  }
+    ? { bid: beats.bid, ask: beats.ask, measured: true }
+    : { bid: estimateBeats(crowding(p.bids)), ask: estimateBeats(crowding(p.asks)), measured: false }
+  const onTop = competitionFactor(rates, s.relistMinutes ?? DEFAULT_SETTINGS.relistMinutes)
+  const flowUnits = throughput * s.share * onTop
   // getting beaten only costs you when the flow is what limits your fills; on
   // a huge-volume item your budget runs out first and you fill anyway
   const unitsPerHour = buyAt > 0 ? Math.min(flowUnits, s.budget / buyAt) : 0
@@ -293,7 +255,6 @@ export function scoreProduct(
   if ((deviation !== null && deviation > PUMP) || (buyPremium !== null && buyPremium > BUY_PREMIUM))
     flags.push('pumped')
   if (deviation !== null && deviation < -PUMP) flags.push('dumped')
-  if (netFill && flowBid > 0 && flowAsk > 0 && (netFill.bid === 0 || netFill.ask === 0)) flags.push('buried')
 
   const coinsPerHour = profit > 0 ? profit * unitsPerHour : 0
   const liquidity = liquidityFactor(throughput, s.liquidity ?? DEFAULT_SETTINGS.liquidity)
@@ -317,7 +278,6 @@ export function scoreProduct(
     crowding: crowd,
     beats: rates,
     onTop,
-    netFill,
     flags,
     score,
     deviation,
