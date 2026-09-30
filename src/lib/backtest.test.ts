@@ -1,4 +1,4 @@
-import { asOf, productAt, runBacktest, simulateTrade, type ItemSeries } from './backtest'
+import { asOf, productAt, runBacktest, simulateTrade, timeSpan, type ItemSeries } from './backtest'
 import type { HistoryPoint } from './history'
 import { DEFAULT_SETTINGS } from './score'
 import { product } from '../test/fixtures'
@@ -112,7 +112,26 @@ describe('runBacktest', () => {
     expect(a.trades.map((t) => t.itemId)).toEqual(b.trades.map((t) => t.itemId))
   })
 
+  it('random picks every item over enough periods', () => {
+    const r = runBacktest([steady, pumped], { settings, horizonHours: 2, picks: 1, strategy: 'random', seed: 3 })
+    expect(new Set(r.trades.map((t) => t.itemId))).toEqual(new Set(['STEADY', 'PUMPED']))
+  })
+
   it('handles no data', () => {
     expect(runBacktest([], { settings, horizonHours: 4, picks: 1, strategy: 'screener' }).stats.periods).toBe(0)
+  })
+})
+
+describe('timeSpan', () => {
+  it('spans the earliest and latest sample of any series', () => {
+    const a = series('A', 10, () => [1, 2])
+    const b = series('B', 30, () => [1, 2])
+    b.points = b.points.slice(5)
+    expect(timeSpan([b, a])).toEqual({ from: 0, to: 30 * H })
+  })
+
+  it('is null without any points', () => {
+    expect(timeSpan([])).toBeNull()
+    expect(timeSpan([{ ...series('A', 1, () => [1, 2]), points: [] }])).toBeNull()
   })
 })

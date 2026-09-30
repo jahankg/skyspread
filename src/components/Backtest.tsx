@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { pickUniverse, useBacktestData, type UniverseKind } from '../hooks/useBacktestData'
 import { dayLabel, dayTicks } from '../lib/chartTime'
-import { STRATEGIES, runBacktest, type BacktestResult, type Strategy } from '../lib/backtest'
+import { STRATEGIES, runBacktest, timeSpan, type BacktestResult, type Strategy } from '../lib/backtest'
 import { compact, pct, price } from '../lib/format'
 import type { ScoreSettings } from '../lib/score'
 import type { Product } from '../lib/types'
@@ -96,11 +96,8 @@ export function Backtest({ products, settings, watchlist, onOpenItem }: Props) {
   const formatPnl = (v: number) => (unit === 'coins' ? compact(v, 1) : pct(v, 1))
   const equityTimes = results ? results.screener.equity.map((e) => e.time) : []
 
-  const span = data.series.length
-    ? (Math.max(...data.series.flatMap((s) => s.points.map((p) => p.time))) -
-        Math.min(...data.series.flatMap((s) => s.points.map((p) => p.time)))) /
-      86_400
-    : 0
+  const range = timeSpan(data.series)
+  const span = range ? (range.to - range.from) / 86_400 : 0
 
   return (
     <div className="backtest">

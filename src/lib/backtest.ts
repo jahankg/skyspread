@@ -183,6 +183,32 @@ export function simulateTrade(
 
 const round = (x: number) => Math.round(x * 10) / 10
 
+/**
+ * First and last sample time across every series. A month of 30-minute bars
+ * for 80 items is ~100k points, too many to spread into Math.min.
+ */
+export function timeSpan(series: ItemSeries[]): { from: number; to: number } | null {
+  let from = Infinity
+  let to = -Infinity
+  for (const s of series) {
+    if (!s.points.length) continue
+    // points come sorted oldest first
+    from = Math.min(from, s.points[0].time)
+    to = Math.max(to, s.points[s.points.length - 1].time)
+  }
+  return from <= to ? { from, to } : null
+}
+
+/** Fisher-Yates on a copy. Sorting with a random comparator isn't a fair shuffle. */
+function shuffle<T>(items: T[], rng: () => number): T[] {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
 function maxDrawdown(equity: number[]): number {
   let peak = 0
   let worst = 0
@@ -196,12 +222,12 @@ function maxDrawdown(equity: number[]): number {
 export function runBacktest(series: ItemSeries[], cfg: BacktestConfig): BacktestResult {
   const { settings, horizonHours, picks, strategy } = cfg
   const rng = mulberry32(cfg.seed ?? 7)
-  const all = series.flatMap((s) => s.points.map((p) => p.time))
-  if (!all.length) return { trades: [], equity: [], stats: emptyStats() }
+  const span = timeSpan(series)
+  if (!span) return { trades: [], equity: [], stats: emptyStats() }
 
   // need a day behind us for the pump guard's median, and a full horizon ahead
-  const start = Math.min(...all) + 24 * H
-  const end = Math.max(...all) - horizonHours * H
+  const start = span.from + 24 * H
+  const end = span.to - horizonHours * H
   const trades: Trade[] = []
   const equity: { time: number; value: number }[] = []
   let total = 0
@@ -218,7 +244,7 @@ export function runBacktest(series: ItemSeries[], cfg: BacktestConfig): Backtest
 
     let chosen: typeof candidates
     if (strategy === 'top-margin') chosen = [...candidates].sort((a, b) => b.r.margin - a.r.margin)
-    else if (strategy === 'random') chosen = [...candidates].sort(() => rng() - 0.5)
+    else if (strategy === 'random') chosen = shuffle(candidates, rng)
     else
       chosen = candidates
         .filter((c) => !c.r.flags.some((f) => SERIOUS.includes(f)))
