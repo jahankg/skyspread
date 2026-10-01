@@ -2,3 +2,5 @@ dist
 node_modules
 coverage
 .wrangler
+.data
+package-lock.json

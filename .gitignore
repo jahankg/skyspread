@@ -1,9 +1,17 @@
-node_modules
-dist
-.wrangler
+node_modules/
+
+# build output
+dist/
+coverage/
+*.tsbuildinfo
+
+# Cloudflare
+.wrangler/
 .dev.vars
+
+# local archive and bazaar recordings
+.data/
+
+# logs and OS files
 *.log
 .DS_Store
-coverage
-*.tsbuildinfo
-.data
